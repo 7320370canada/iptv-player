@@ -25,6 +25,14 @@ void main() {
     expect(channels.last.logo, 'http://example.com/stalker_portal/misc/logos/2.png');
   });
 
+  test('从播放命令取出地址', () {
+    expect(extractStreamUrl('ffmpeg http://s.example.com/live/1.ts?token=a'), 'http://s.example.com/live/1.ts?token=a');
+    expect(extractStreamUrl('ffrt https://s.example.com/2.m3u8'), 'https://s.example.com/2.m3u8');
+    expect(extractStreamUrl('http://s.example.com/3'), 'http://s.example.com/3');
+    expect(extractStreamUrl('ffmpeg'), isNull);
+    expect(extractStreamUrl(null), isNull);
+  });
+
   test('按名称或频道号搜索', () {
     final channels = parseChannels({
       'data': [

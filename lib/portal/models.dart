@@ -72,6 +72,23 @@ String? _logoUrl(String? raw, Uri? base) {
   return base.resolve(s.startsWith('/') ? s.substring(1) : s).toString();
 }
 
+/// 从门户的播放命令里取出真实地址。
+/// 命令常见形式："ffmpeg http://…"、"ffrt http://…"、"auto http://…"，也可能直接是地址。
+String? extractStreamUrl(String? cmd) {
+  if (cmd == null) return null;
+  for (final part in cmd.trim().split(RegExp(r'\s+')).reversed) {
+    final p = part.trim();
+    if (p.startsWith('http://') ||
+        p.startsWith('https://') ||
+        p.startsWith('rtmp://') ||
+        p.startsWith('rtsp://') ||
+        p.startsWith('udp://')) {
+      return p;
+    }
+  }
+  return null;
+}
+
 /// 按名称或频道号搜索。
 List<Channel> searchChannels(List<Channel> all, String query) {
   final q = query.trim().toLowerCase();

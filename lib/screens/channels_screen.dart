@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
+import '../player/player_screen.dart';
 import 'account_screen.dart';
 
 const String _all = '__all__';
@@ -89,10 +90,10 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
     return searchChannels(list.toList(), _search.text);
   }
 
-  void _play(Channel c) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${c.name}：播放功能在第三阶段加入')),
-    );
+  void _play(List<Channel> list, int index) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => PlayerScreen(client: widget.client, channels: list, initialIndex: index),
+    ));
   }
 
   @override
@@ -185,7 +186,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
         final c = list[i];
         final fav = _favorites.contains(c.id);
         return ListTile(
-          onTap: () => _play(c),
+          onTap: () => _play(list, i),
           leading: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
               width: 36,

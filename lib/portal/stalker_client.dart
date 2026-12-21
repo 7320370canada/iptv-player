@@ -161,6 +161,47 @@ class StalkerClient {
     return all;
   }
 
+  /// 播放时带给视频流的请求头，有的服务器只认机顶盒的 User-Agent。
+  Map<String, String> get streamHeaders => {'User-Agent': _userAgent};
+
+  /// 向门户换出这个频道当下的播放地址。
+  Future<String> resolveStreamUrl(Channel channel) async {
+    try {
+      final js = await _call({
+        'type': 'itv',
+        'action': 'create_link',
+        'cmd': channel.cmd,
+        'series': '',
+        'forced_storage': '0',
+        'disable_ad': '0',
+        'download': '0',
+      });
+      final cmd = js is Map ? js['cmd']?.toString() : js?.toString();
+      final url = extractStreamUrl(cmd);
+      if (url != null) return url;
+    } on PortalException {
+      // 换不出来时，试试频道命令里本来的地址。
+    }
+    final direct = extractStreamUrl(channel.cmd);
+    if (direct != null && !direct.contains('localhost')) return direct;
+    throw PortalException(PortalErrorKind.unexpectedResponse, 'no stream url');
+  }
+
+  /// 观看时定时向门户报到，避免被踢下线。失败不影响播放。
+  Future<void> keepAlive() async {
+    try {
+      await _call({
+        'type': 'watchdog',
+        'action': 'get_events',
+        'cur_play_type': '1',
+        'event_active_id': '0',
+        'init': '0',
+      });
+    } on PortalException {
+      // 忽略
+    }
+  }
+
   Future<void> _handshake() async {
     PortalException? lastError;
     for (final endpoint in _url!.candidates) {
