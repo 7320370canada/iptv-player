@@ -1,6 +1,6 @@
 # IPTV 播放器
 
-手机 IPTV 播放器，Flutter 一套代码出 iPhone 和安卓。App 只是播放器，不带任何频道，内容来自用户登录的门户。
+手机 IPTV 播放器，用 Flutter 写。第一版只出安卓版，以后可以直接加 iPhone 版。App 只是播放器，不带任何频道，内容来自用户登录的门户。
 
 第一版只支持 Stalker / Ministra 门户的 MAC 登录。
 
@@ -9,15 +9,15 @@
 - [x] 阶段 1：项目骨架、门户登录模块、登录界面、账号信息页
 - [ ] 阶段 2：频道分类、频道列表、搜索、收藏
 - [ ] 阶段 3：播放（media_kit）、切台、断线重连
-- [ ] 阶段 4：测试，打包 TestFlight 和 APK
+- [ ] 阶段 4：测试，打包安卓 APK
 
 ## 在电脑上跑起来
 
 1. 安装 Flutter：https://docs.flutter.dev/get-started/install
-2. 在仓库目录里生成 iPhone 和安卓的工程文件（只需第一次）：
+2. 在仓库目录里生成安卓工程文件（只需第一次）：
 
    ```
-   flutter create --platforms=android,ios --org com.iptvplayer .
+   flutter create --platforms=android --org com.iptvplayer .
    ```
 
 3. 安装依赖并运行测试：
@@ -27,13 +27,13 @@
    flutter test
    ```
 
-4. 接上手机或打开模拟器后运行：
+4. 接上安卓手机或打开安卓模拟器后运行：
 
    ```
    flutter run
    ```
 
-安卓 9 以上默认不允许 http 明文请求，而很多门户是 http。生成工程后，在 `android/app/src/main/AndroidManifest.xml` 的 `<application>` 上加 `android:usesCleartextTraffic="true"`。iPhone 需要在 `ios/Runner/Info.plist` 里加 `NSAppTransportSecurity` → `NSAllowsArbitraryLoads` = true。
+安卓 9 以上默认不允许 http 明文请求，而很多门户是 http。生成工程后，在 `android/app/src/main/AndroidManifest.xml` 的 `<application>` 上加 `android:usesCleartextTraffic="true"`。以后加 iPhone 版时，需要在 `ios/Runner/Info.plist` 里加 `NSAppTransportSecurity` → `NSAllowsArbitraryLoads` = true。
 
 ## 代码结构
 
