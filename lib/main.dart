@@ -1,0 +1,28 @@
+import 'package:flutter/material.dart';
+
+import 'screens/login_screen.dart';
+
+void main() {
+  runApp(const IptvPlayerApp());
+}
+
+class IptvPlayerApp extends StatelessWidget {
+  const IptvPlayerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const accent = Color(0xFF3B82F6);
+    return MaterialApp(
+      title: 'IPTV 播放器',
+      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.dark,
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
+        scaffoldBackgroundColor: const Color(0xFF0E1116),
+      ),
+      home: const LoginScreen(),
+    );
+  }
+}

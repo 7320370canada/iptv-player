@@ -1,0 +1,93 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// 一个保存在手机里的门户账号。MAC 相当于账号凭证，所以存在加密存储里。
+class PortalAccount {
+  PortalAccount({
+    required this.name,
+    required this.portal,
+    required this.mac,
+    this.serialNumber,
+    this.deviceId,
+    this.expiry,
+  });
+
+  final String name;
+  final String portal;
+  final String mac;
+  final String? serialNumber;
+  final String? deviceId;
+  final String? expiry;
+
+  String get key => '$portal|$mac';
+
+  PortalAccount copyWith({String? expiry}) => PortalAccount(
+        name: name,
+        portal: portal,
+        mac: mac,
+        serialNumber: serialNumber,
+        deviceId: deviceId,
+        expiry: expiry ?? this.expiry,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'portal': portal,
+        'mac': mac,
+        'serialNumber': serialNumber,
+        'deviceId': deviceId,
+        'expiry': expiry,
+      };
+
+  factory PortalAccount.fromJson(Map<String, dynamic> j) => PortalAccount(
+        name: j['name'] as String? ?? '',
+        portal: j['portal'] as String,
+        mac: j['mac'] as String,
+        serialNumber: j['serialNumber'] as String?,
+        deviceId: j['deviceId'] as String?,
+        expiry: j['expiry'] as String?,
+      );
+}
+
+class AccountStore {
+  AccountStore([FlutterSecureStorage? storage])
+      : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
+  static const _accountsKey = 'accounts_v1';
+  static const _deviceMacKey = 'device_mac_v1';
+
+  Future<List<PortalAccount>> load() async {
+    final raw = await _storage.read(key: _accountsKey);
+    if (raw == null) return [];
+    final list = jsonDecode(raw) as List;
+    return list
+        .map((e) => PortalAccount.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  /// 新账号放最前；同一门户加同一 MAC 视为同一账号，覆盖旧的。
+  Future<void> save(PortalAccount account) async {
+    final all = await load();
+    all.removeWhere((a) => a.key == account.key);
+    all.insert(0, account);
+    await _storage.write(
+      key: _accountsKey,
+      value: jsonEncode(all.map((a) => a.toJson()).toList()),
+    );
+  }
+
+  Future<void> remove(PortalAccount account) async {
+    final all = await load();
+    all.removeWhere((a) => a.key == account.key);
+    await _storage.write(
+      key: _accountsKey,
+      value: jsonEncode(all.map((a) => a.toJson()).toList()),
+    );
+  }
+
+  /// 这台手机生成过的 MAC，保证每次打开 App 显示同一个。
+  Future<String?> deviceMac() => _storage.read(key: _deviceMacKey);
+  Future<void> setDeviceMac(String mac) => _storage.write(key: _deviceMacKey, value: mac);
+}
