@@ -31,7 +31,7 @@ class PortalException implements Exception {
       case PortalErrorKind.macNotActivated:
         return '这个 MAC 还没有开通，请把 MAC 发给服务商开通后再试。';
       case PortalErrorKind.expired:
-        return '账号已到期，请联系服务商续费。';
+        return '账号已停用，请联系服务商。';
       case PortalErrorKind.unexpectedResponse:
         return '门户返回的内容看不懂，可能不是 Stalker 门户。';
     }
@@ -43,10 +43,7 @@ class PortalException implements Exception {
 
 /// 登录后读到的账号信息。
 class PortalAccountInfo {
-  PortalAccountInfo({this.expiry, this.status, this.login});
-
-  /// 门户返回的到期日原文，不同门户格式不同。
-  final String? expiry;
+  PortalAccountInfo({this.status, this.login});
 
   /// 账号状态，0 一般表示正常。
   final String? status;
@@ -89,7 +86,7 @@ class StalkerClient {
         if (_token != null) 'Authorization': 'Bearer $_token',
       };
 
-  /// 握手并读取账号资料。成功后可以继续拿频道。
+  /// 握手并读取账号资料（不读取到期日）。成功后可以继续拿频道。
   Future<PortalAccountInfo> login() async {
     _url = PortalUrl.parse(portalInput);
     if (_url == null) throw PortalException(PortalErrorKind.badUrl);
@@ -117,18 +114,7 @@ class StalkerClient {
       throw PortalException(PortalErrorKind.macNotActivated);
     }
 
-    String? expiry = _firstText(profile, ['expire_billing_date', 'end_date']);
-    try {
-      final main = await _call({'type': 'account_info', 'action': 'get_main_info'});
-      if (main is Map) {
-        expiry ??= _firstText(main, ['end_date', 'expire_billing_date', 'phone']);
-      }
-    } on PortalException {
-      // 有的门户没有这个接口，不影响登录。
-    }
-
     return PortalAccountInfo(
-      expiry: expiry,
       status: status,
       login: profile['login']?.toString(),
     );
@@ -217,16 +203,6 @@ class StalkerClient {
       // 落到下面
     }
     throw PortalException(PortalErrorKind.unexpectedResponse, 'not json');
-  }
-
-  static String? _firstText(Map data, List<String> keys) {
-    for (final k in keys) {
-      final v = data[k];
-      if (v != null && v.toString().trim().isNotEmpty && v.toString() != '0') {
-        return v.toString().trim();
-      }
-    }
-    return null;
   }
 
   void close() => _http.close();

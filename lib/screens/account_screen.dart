@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
 
-/// 账号信息：门户、MAC、到期日。
+/// 账号信息：门户、MAC。
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key, required this.account, required this.info});
 
@@ -27,7 +27,6 @@ class AccountScreen extends StatelessWidget {
           _row('门户', account.portal),
           _row('MAC', account.mac),
           if (info.login != null && info.login!.isNotEmpty) _row('账号', info.login!),
-          _row('到期日', info.expiry ?? '门户没有返回'),
         ],
       ),
     );

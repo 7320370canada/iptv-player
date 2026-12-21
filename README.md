@@ -7,7 +7,7 @@
 ## 进度
 
 - [x] 阶段 1：项目骨架、门户登录模块、登录界面、账号信息页
-- [ ] 阶段 2：频道分类、频道列表、搜索、收藏
+- [x] 阶段 2：频道分类、频道列表、搜索、收藏（代码已写，等打包验证）
 - [ ] 阶段 3：播放（media_kit）、切台、断线重连
 - [ ] 阶段 4：测试，打包安卓 APK
 
@@ -39,6 +39,6 @@
 
 - `lib/portal/mac.dart`：生成和整理 MAC（00:1A:79 开头）
 - `lib/portal/portal_url.dart`：把用户填的门户地址整理成接口地址
-- `lib/portal/stalker_client.dart`：和门户通信：握手、读取账号资料和到期日
+- `lib/portal/stalker_client.dart`：和门户通信：握手、读取账号资料、拉取分类和频道
 - `lib/accounts/account_store.dart`：账号和 MAC 存在手机的加密存储里
 - `lib/screens/`：登录界面和账号信息页

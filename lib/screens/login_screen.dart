@@ -98,15 +98,14 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    final account = (existing ??
-            PortalAccount(
-              name: _name.text.trim().isEmpty ? '我的账号' : _name.text.trim(),
-              portal: portal,
-              mac: mac,
-              serialNumber: _serial.text.trim().isEmpty ? null : _serial.text.trim(),
-              deviceId: _deviceId.text.trim().isEmpty ? null : _deviceId.text.trim(),
-            ))
-        .copyWith(expiry: info.expiry);
+    final account = existing ??
+        PortalAccount(
+          name: _name.text.trim().isEmpty ? '我的账号' : _name.text.trim(),
+          portal: portal,
+          mac: mac,
+          serialNumber: _serial.text.trim().isEmpty ? null : _serial.text.trim(),
+          deviceId: _deviceId.text.trim().isEmpty ? null : _deviceId.text.trim(),
+        );
     await _store.save(account);
     if (!mounted) {
       client.close();
@@ -208,7 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Card(
                   child: ListTile(
                     title: Text(a.name),
-                    subtitle: Text('${a.mac}${a.expiry != null ? ' · 到期 ${a.expiry}' : ''}'),
+                    subtitle: Text(a.mac),
                     trailing: OutlinedButton(
                       onPressed: _busy ? null : () => _login(existing: a),
                       child: const Text('登录'),

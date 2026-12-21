@@ -10,7 +10,6 @@ class PortalAccount {
     required this.mac,
     this.serialNumber,
     this.deviceId,
-    this.expiry,
   });
 
   final String name;
@@ -18,18 +17,8 @@ class PortalAccount {
   final String mac;
   final String? serialNumber;
   final String? deviceId;
-  final String? expiry;
 
   String get key => '$portal|$mac';
-
-  PortalAccount copyWith({String? expiry}) => PortalAccount(
-        name: name,
-        portal: portal,
-        mac: mac,
-        serialNumber: serialNumber,
-        deviceId: deviceId,
-        expiry: expiry ?? this.expiry,
-      );
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -37,7 +26,6 @@ class PortalAccount {
         'mac': mac,
         'serialNumber': serialNumber,
         'deviceId': deviceId,
-        'expiry': expiry,
       };
 
   factory PortalAccount.fromJson(Map<String, dynamic> j) => PortalAccount(
@@ -46,7 +34,6 @@ class PortalAccount {
         mac: j['mac'] as String,
         serialNumber: j['serialNumber'] as String?,
         deviceId: j['deviceId'] as String?,
-        expiry: j['expiry'] as String?,
       );
 }
 
