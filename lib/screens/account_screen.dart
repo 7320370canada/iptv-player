@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
 
-/// 第一阶段的验收界面：登录成功后显示账号和到期日。
-/// 第二阶段会换成频道列表。
+/// 账号信息：门户、MAC、到期日。
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key, required this.account, required this.info});
 
@@ -29,8 +28,6 @@ class AccountScreen extends StatelessWidget {
           _row('MAC', account.mac),
           if (info.login != null && info.login!.isNotEmpty) _row('账号', info.login!),
           _row('到期日', info.expiry ?? '门户没有返回'),
-          const SizedBox(height: 24),
-          Text('频道列表将在下一阶段加入。', style: theme.textTheme.bodySmall),
         ],
       ),
     );

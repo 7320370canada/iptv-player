@@ -87,6 +87,16 @@ class AccountStore {
     );
   }
 
+  /// 每个账号各自的收藏（频道 id）。
+  Future<Set<String>> favorites(PortalAccount account) async {
+    final raw = await _storage.read(key: 'fav_${account.key}');
+    if (raw == null) return <String>{};
+    return (jsonDecode(raw) as List).map((e) => e.toString()).toSet();
+  }
+
+  Future<void> setFavorites(PortalAccount account, Set<String> ids) =>
+      _storage.write(key: 'fav_${account.key}', value: jsonEncode(ids.toList()));
+
   /// 这台手机生成过的 MAC，保证每次打开 App 显示同一个。
   Future<String?> deviceMac() => _storage.read(key: _deviceMacKey);
   Future<void> setDeviceMac(String mac) => _storage.write(key: _deviceMacKey, value: mac);

@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'models.dart';
 import 'portal_url.dart';
+
+export 'models.dart';
 
 /// 登录失败的原因，界面按这个给出中文提示。
 enum PortalErrorKind {
@@ -129,6 +132,47 @@ class StalkerClient {
       status: status,
       login: profile['login']?.toString(),
     );
+  }
+
+  /// 门户根地址，用来补全相对路径的台标。
+  Uri? get portalBase => _url?.base;
+
+  /// 频道分类。
+  Future<List<Genre>> getGenres() async {
+    final js = await _call({'type': 'itv', 'action': 'get_genres'});
+    return parseGenres(js);
+  }
+
+  /// 全部直播频道。先用 get_all_channels，没有结果再按页拉 get_ordered_list。
+  Future<List<Channel>> getChannels() async {
+    try {
+      final js = await _call({'type': 'itv', 'action': 'get_all_channels'});
+      final list = parseChannels(js, portalBase: portalBase);
+      if (list.isNotEmpty) return list;
+    } on PortalException {
+      // 有的门户关掉了这个接口，改用分页。
+    }
+
+    final all = <Channel>[];
+    final seen = <String>{};
+    for (var page = 1; page <= 200; page++) {
+      final js = await _call({
+        'type': 'itv',
+        'action': 'get_ordered_list',
+        'genre': '*',
+        'fav': '0',
+        'sortby': 'number',
+        'p': '$page',
+      });
+      final list = parseChannels(js, portalBase: portalBase);
+      final fresh = list.where((c) => seen.add(c.id)).toList();
+      if (fresh.isEmpty) break;
+      all.addAll(fresh);
+      final total = js is Map ? int.tryParse(js['total_items']?.toString() ?? '') : null;
+      if (total != null && all.length >= total) break;
+    }
+    all.sort((a, b) => a.number.compareTo(b.number));
+    return all;
   }
 
   Future<void> _handshake() async {

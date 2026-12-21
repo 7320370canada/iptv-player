@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iptv_player/portal/models.dart';
+
+void main() {
+  test('解析分类，跳过“全部”', () {
+    final genres = parseGenres([
+      {'id': '*', 'title': 'All'},
+      {'id': '3', 'title': '新闻'},
+      {'id': '', 'title': '坏数据'},
+    ]);
+    expect(genres.length, 1);
+    expect(genres.single.title, '新闻');
+  });
+
+  test('解析频道并按频道号排序，补全相对台标', () {
+    final channels = parseChannels({
+      'data': [
+        {'id': '20', 'name': '体育 HD', 'number': '2', 'cmd': 'ffrt http://x/2', 'tv_genre_id': '5', 'logo': 'misc/logos/2.png'},
+        {'id': '10', 'name': '新闻 1 台', 'number': '1', 'cmd': 'ffrt http://x/1', 'tv_genre_id': '3', 'logo': 'http://cdn/1.png'},
+        {'id': '', 'name': '坏数据'},
+      ]
+    }, portalBase: Uri.parse('http://example.com/stalker_portal/'));
+    expect(channels.map((c) => c.number), [1, 2]);
+    expect(channels.first.logo, 'http://cdn/1.png');
+    expect(channels.last.logo, 'http://example.com/stalker_portal/misc/logos/2.png');
+  });
+
+  test('按名称或频道号搜索', () {
+    final channels = parseChannels({
+      'data': [
+        {'id': '1', 'name': 'News One', 'number': '1'},
+        {'id': '2', 'name': 'Sports HD', 'number': '12'},
+      ]
+    });
+    expect(searchChannels(channels, 'sport').single.id, '2');
+    expect(searchChannels(channels, '1').single.id, '1');
+    expect(searchChannels(channels, '').length, 2);
+  });
+}

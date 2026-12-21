@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../accounts/account_store.dart';
 import '../portal/mac.dart';
 import '../portal/stalker_client.dart';
-import 'account_screen.dart';
+import 'channels_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.store});
@@ -84,30 +84,41 @@ class _LoginScreenState extends State<LoginScreen> {
       serialNumber: existing?.serialNumber ?? _serial.text.trim(),
       deviceId: existing?.deviceId ?? _deviceId.text.trim(),
     );
+    PortalAccountInfo info;
     try {
-      final info = await client.login();
-      final account = (existing ??
-              PortalAccount(
-                name: _name.text.trim().isEmpty ? '我的账号' : _name.text.trim(),
-                portal: portal,
-                mac: mac,
-                serialNumber: _serial.text.trim().isEmpty ? null : _serial.text.trim(),
-                deviceId: _deviceId.text.trim().isEmpty ? null : _deviceId.text.trim(),
-              ))
-          .copyWith(expiry: info.expiry);
-      await _store.save(account);
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => AccountScreen(account: account, info: info),
-      ));
-      final saved = await _store.load();
-      if (mounted) setState(() => _saved = saved);
+      info = await client.login();
     } on PortalException catch (e) {
-      setState(() => _error = e.message);
-    } finally {
       client.close();
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _busy = false;
+        });
+      }
+      return;
     }
+
+    final account = (existing ??
+            PortalAccount(
+              name: _name.text.trim().isEmpty ? '我的账号' : _name.text.trim(),
+              portal: portal,
+              mac: mac,
+              serialNumber: _serial.text.trim().isEmpty ? null : _serial.text.trim(),
+              deviceId: _deviceId.text.trim().isEmpty ? null : _deviceId.text.trim(),
+            ))
+        .copyWith(expiry: info.expiry);
+    await _store.save(account);
+    if (!mounted) {
+      client.close();
+      return;
+    }
+    setState(() => _busy = false);
+    // ChannelsScreen 用完会关闭 client。
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ChannelsScreen(client: client, account: account, info: info, store: _store),
+    ));
+    final saved = await _store.load();
+    if (mounted) setState(() => _saved = saved);
   }
 
   InputDecoration _field(String label, {String? hint}) => InputDecoration(
