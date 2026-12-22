@@ -9,7 +9,8 @@ import 'account_screen.dart';
 const String _all = '__all__';
 const String _fav = '__fav__';
 
-/// 横屏主界面：左边分组，中间频道，右上播放窗口，右下节目单。点播放窗口全屏。
+/// 横屏主界面：左右各占一半。右边固定是播放窗口和节目单；
+/// 左边先显示分组，点一个分组后换成这个分组的频道，左上“分组”按钮再回到分组列表。
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -36,6 +37,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Channel> _channels = [];
   Set<String> _favorites = {};
   String _group = _all;
+  bool _showGroups = true;
+  bool _searching = false;
   bool _loading = true;
   String? _error;
 
@@ -141,11 +144,9 @@ class _HomeScreenState extends State<HomeScreen> {
             : _error != null
                 ? _errorView()
                 : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    SizedBox(width: 190, child: _groupColumn()),
+                    Expanded(child: _showGroups ? _groupColumn() : _channelColumn()),
                     const VerticalDivider(width: 1),
-                    Expanded(flex: 5, child: _channelColumn()),
-                    const VerticalDivider(width: 1),
-                    Expanded(flex: 6, child: _playerColumn()),
+                    Expanded(child: _playerColumn()),
                   ]),
       ),
     );
@@ -202,7 +203,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: Text(g.value, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: Text('${_countIn(g.key)}',
                     style: const TextStyle(fontSize: 12, color: _muted)),
-                onTap: () => setState(() => _group = g.key),
+                onTap: () => setState(() {
+                  _group = g.key;
+                  _showGroups = false;
+                }),
               );
             },
           ),
@@ -214,20 +218,57 @@ class _HomeScreenState extends State<HomeScreen> {
   // 中栏：频道
   Widget _channelColumn() {
     final list = _visible;
+    final groupName = _group == _all
+        ? '全部'
+        : _group == _fav
+            ? '收藏'
+            : _genres.firstWhere((g) => g.id == _group, orElse: () => Genre(id: _group, title: '')).title;
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-        child: TextField(
-          controller: _search,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: '搜索频道名或频道号',
-            prefixIcon: const Icon(Icons.search, size: 20),
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+        child: Row(children: [
+          FilledButton.tonalIcon(
+            onPressed: () => setState(() {
+              _showGroups = true;
+              _searching = false;
+              _search.clear();
+            }),
+            icon: const Icon(Icons.chevron_left, size: 18),
+            label: const Text('分组'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(groupName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          ),
+          IconButton(
+            tooltip: _searching ? '关闭搜索' : '搜索频道',
+            icon: Icon(_searching ? Icons.close : Icons.search, size: 20),
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              if (!_searching) _search.clear();
+            }),
+          ),
+        ]),
+      ),
+      if (_searching)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+          child: TextField(
+            controller: _search,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: '搜索频道名或频道号',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
           ),
         ),
-      ),
+      const Divider(height: 1),
       Expanded(
         child: list.isEmpty
             ? Center(child: Text(_group == _fav ? '还没有收藏的频道' : '没有找到频道'))
