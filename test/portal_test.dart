@@ -32,6 +32,7 @@ void main() {
       final u = PortalUrl.parse('http://example.com:8080/c/')!;
       expect(u.base.toString(), 'http://example.com:8080/');
       expect(u.candidates.first.toString(), 'http://example.com:8080/portal.php');
+      expect(u.portalPage.toString(), 'http://example.com:8080/c/');
     });
 
     test('没写 http 也能识别', () {

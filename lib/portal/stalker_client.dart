@@ -83,7 +83,8 @@ class StalkerClient {
   Map<String, String> get _headers => {
         'User-Agent': _userAgent,
         'X-User-Agent': 'Model: MAG250; Link: WiFi',
-        'Referer': _url!.base.toString(),
+        'Referer': _url!.portalPage.toString(),
+        'Accept': '*/*',
         'Cookie': 'mac=${Uri.encodeComponent(mac)}; stb_lang=en; '
             'timezone=${Uri.encodeComponent('America/Toronto')}',
         if (_token != null) 'Authorization': 'Bearer $_token',

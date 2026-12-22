@@ -5,6 +5,9 @@
 class PortalUrl {
   PortalUrl._(this.base, this.candidates);
 
+  /// 机顶盒打开的门户页面（根地址加 c/），请求时作为 Referer，和 MAG 机顶盒一致。
+  Uri get portalPage => base.resolve('c/');
+
   /// 门户根地址，用作 Referer，以 / 结尾。
   final Uri base;
 
