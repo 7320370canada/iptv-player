@@ -225,8 +225,9 @@ class StalkerClient {
   Future<String?> _discoverRedirect(String input) async {
     var text = input.trim();
     if (!text.startsWith('http://') && !text.startsWith('https://')) text = 'http://$text';
-    var current = Uri.tryParse(text);
-    if (current == null) return null;
+    final start = Uri.tryParse(text);
+    if (start == null) return null;
+    Uri current = start;
     var moved = false;
     for (var hop = 0; hop < 6; hop++) {
       http.StreamedResponse res;
