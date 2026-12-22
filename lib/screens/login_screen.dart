@@ -178,6 +178,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _shareReport() async {
     if (_report == null) return;
+    // 先复制，邮件里没带上内容时可以直接粘贴。
+    await Clipboard.setData(ClipboardData(text: _report!));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('报告已复制，邮件里没有内容时长按粘贴即可',
+              'Report copied. If the email is empty, long-press and paste.'))));
+    }
     await Share.share(_report!, subject: 'IPTV 诊断报告');
   }
 
