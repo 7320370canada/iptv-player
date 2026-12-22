@@ -27,6 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _deviceId = TextEditingController();
 
   bool _showAdvanced = false;
+  bool _autoTried = false;
   bool _busy = false;
   String? _error;
   String? _report;
@@ -50,7 +51,22 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _mac.text = mac!;
       _saved = saved;
+      // 填好上次用的账号，自动登录失败时不用重新输入。
+      if (saved.isNotEmpty) _fill(saved.first);
     });
+    // 打开 App 时自动用上次的账号登录。
+    if (saved.isNotEmpty && !_autoTried) {
+      _autoTried = true;
+      await _login(existing: saved.first);
+    }
+  }
+
+  void _fill(PortalAccount a) {
+    _portal.text = a.portal;
+    _mac.text = a.mac;
+    _name.text = a.name;
+    _serial.text = a.serialNumber ?? '';
+    _deviceId.text = a.deviceId ?? '';
   }
 
   Future<void> _regenerate() async {
@@ -124,6 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => HomeScreen(client: client, account: account, info: info, store: _store),
     ));
+    // 从主界面点“切换账号”回到这里：信息保持填好，可以改了再登录。
     final saved = await _store.load();
     if (mounted) setState(() => _saved = saved);
   }

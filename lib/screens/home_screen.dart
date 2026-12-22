@@ -173,13 +173,20 @@ class _HomeScreenState extends State<HomeScreen> {
           dense: true,
           title: Text(widget.account.name, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700)),
-          trailing: IconButton(
-            tooltip: '账号信息',
-            icon: const Icon(Icons.person_outline, size: 20),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => AccountScreen(account: widget.account, info: widget.info),
-            )),
-          ),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: '账号信息',
+              icon: const Icon(Icons.person_outline, size: 20),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => AccountScreen(account: widget.account, info: widget.info),
+              )),
+            ),
+            IconButton(
+              tooltip: '切换账号',
+              icon: const Icon(Icons.swap_horiz, size: 20),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ]),
         ),
         const Divider(height: 1),
         Expanded(
