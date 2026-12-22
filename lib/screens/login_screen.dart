@@ -120,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     setState(() => _busy = false);
-    // ChannelsScreen 用完会关闭 client。
+    // HomeScreen 用完会关闭 client。
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => HomeScreen(client: client, account: account, info: info, store: _store),
     ));
