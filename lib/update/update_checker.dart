@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n.dart';
 
 /// GitHub 上每次打包都会发布一个 build-N 版本，N 就是 App 的构建号。
 const _latestReleaseApi =
@@ -35,12 +36,14 @@ Future<void> checkForUpdate(BuildContext context) async {
     final update = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('有新版本'),
-        content: Text('新版本 $latest 已经可以安装（当前是 $current）。'
-            '点“立即更新”会下载安装包，下载完点开它安装即可。'),
+        title: Text(tr('有新版本', 'Update available')),
+        content: Text(tr('新版本 $latest 已经可以安装（当前是 $current）。'
+            '点“立即更新”会下载安装包，下载完点开它安装即可。',
+            'Version $latest is ready to install (you have $current). '
+            'Tap "Update now" to download it, then open the file to install.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('以后再说')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('立即更新')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('以后再说', 'Later'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('立即更新', 'Update now'))),
         ],
       ),
     );

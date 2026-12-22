@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
+import '../l10n.dart';
 
 /// 账号信息：门户、MAC。
 class AccountScreen extends StatelessWidget {
@@ -21,12 +22,12 @@ class AccountScreen extends StatelessWidget {
           Row(children: [
             Icon(Icons.check_circle, color: theme.colorScheme.primary),
             const SizedBox(width: 8),
-            Text('登录成功', style: theme.textTheme.titleLarge),
+            Text(tr('登录成功', 'Logged in'), style: theme.textTheme.titleLarge),
           ]),
           const SizedBox(height: 16),
-          _row('门户', account.portal),
+          _row(tr('门户', 'Portal'), account.portal),
           _row('MAC', account.mac),
-          if (info.login != null && info.login!.isNotEmpty) _row('账号', info.login!),
+          if (info.login != null && info.login!.isNotEmpty) _row(tr('账号', 'Account'), info.login!),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import '../player/live_player.dart';
 import '../player/player_view.dart';
 import '../portal/stalker_client.dart';
 import 'account_screen.dart';
+import '../l10n.dart';
 
 const String _all = '__all__';
 const String _fav = '__fav__';
@@ -75,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _genres = genres.where((g) => channels.any((c) => c.genreId == g.id)).toList();
         _channels = channels;
         _loading = false;
-        if (channels.isEmpty) _error = '门户没有返回任何频道。';
+        if (channels.isEmpty) _error = tr('门户没有返回任何频道。', 'The portal returned no channels.');
       });
     } on PortalException catch (e) {
       if (!mounted) return;
@@ -156,15 +157,15 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_error!, textAlign: TextAlign.center),
           const SizedBox(height: 12),
-          OutlinedButton(onPressed: _load, child: const Text('重试')),
+          OutlinedButton(onPressed: _load, child: Text(tr('重试', 'Retry'))),
         ]),
       );
 
   // 左栏：分组
   Widget _groupColumn() {
     final groups = <MapEntry<String, String>>[
-      const MapEntry(_all, '全部'),
-      const MapEntry(_fav, '收藏'),
+      MapEntry(_all, tr('全部', 'All')),
+      MapEntry(_fav, tr('收藏', 'Favorites')),
       for (final g in _genres) MapEntry(g.id, g.title),
     ];
     return Container(
@@ -176,14 +177,14 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
-              tooltip: '账号信息',
+              tooltip: tr('账号信息', 'Account info'),
               icon: const Icon(Icons.person_outline, size: 20),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => AccountScreen(account: widget.account, info: widget.info),
               )),
             ),
             IconButton(
-              tooltip: '切换账号',
+              tooltip: tr('切换账号', 'Switch account'),
               icon: const Icon(Icons.swap_horiz, size: 20),
               onPressed: () => Navigator.of(context).pop(),
             ),
@@ -219,9 +220,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _channelColumn() {
     final list = _visible;
     final groupName = _group == _all
-        ? '全部'
+        ? tr('全部', 'All')
         : _group == _fav
-            ? '收藏'
+            ? tr('收藏', 'Favorites')
             : _genres.firstWhere((g) => g.id == _group, orElse: () => Genre(id: _group, title: '')).title;
     return Column(children: [
       Padding(
@@ -234,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _search.clear();
             }),
             icon: const Icon(Icons.chevron_left, size: 18),
-            label: const Text('分组'),
+            label: Text(tr('分组', 'Groups')),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -244,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           ),
           IconButton(
-            tooltip: _searching ? '关闭搜索' : '搜索频道',
+            tooltip: _searching ? tr('关闭搜索', 'Close search') : tr('搜索频道', 'Search channels'),
             icon: Icon(_searching ? Icons.close : Icons.search, size: 20),
             onPressed: () => setState(() {
               _searching = !_searching;
@@ -261,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
             autofocus: true,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: '搜索频道名或频道号',
+              hintText: tr('搜索频道名或频道号', 'Search by name or number'),
               prefixIcon: const Icon(Icons.search, size: 20),
               isDense: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -271,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const Divider(height: 1),
       Expanded(
         child: list.isEmpty
-            ? Center(child: Text(_group == _fav ? '还没有收藏的频道' : '没有找到频道'))
+            ? Center(child: Text(_group == _fav ? tr('还没有收藏的频道', 'No favorite channels yet') : tr('没有找到频道', 'No channels found')))
             : ListenableBuilder(
                 listenable: _live,
                 builder: (context, _) => ListView.builder(
@@ -298,7 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w600)),
                       trailing: IconButton(
-                        tooltip: fav ? '取消收藏' : '收藏',
+                        tooltip: fav ? tr('取消收藏', 'Remove favorite') : tr('收藏', 'Add to favorites'),
                         icon: Icon(fav ? Icons.star : Icons.star_border,
                             size: 20, color: fav ? const Color(0xFFF59E0B) : null),
                         onPressed: () => _toggleFavorite(c),
@@ -324,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
               right: 4,
               bottom: 4,
               child: IconButton(
-                tooltip: '全屏',
+                tooltip: tr('全屏', 'Fullscreen'),
                 color: Colors.white,
                 icon: const Icon(Icons.fullscreen),
                 onPressed: _openFullscreen,
@@ -339,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final c = _live.current;
           return Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: Text(c == null ? '还没有播放' : c.name,
+            child: Text(c == null ? tr('还没有播放', 'Nothing playing') : c.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
@@ -356,9 +357,9 @@ class _HomeScreenState extends State<HomeScreen> {
       return const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)));
     }
     if (_epg.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
-        child: Text('这个频道没有节目单', style: TextStyle(color: _muted)),
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(tr('这个频道没有节目单', 'No program guide for this channel'), style: const TextStyle(color: _muted)),
       );
     }
     final now = DateTime.now();

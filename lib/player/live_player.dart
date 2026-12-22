@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../portal/stalker_client.dart';
+import '../l10n.dart';
 
 /// 播放器核心：换播放地址、播放、断线重连、定时报到。
 /// 主界面的小窗口和全屏页面共用同一个 LivePlayer，切换时不会重新缓冲。
@@ -55,7 +56,7 @@ class LivePlayer extends ChangeNotifier {
     } on PortalException catch (e) {
       if (id != _loadId || _disposed) return;
       loading = false;
-      error = '这个频道暂时播不了：${e.message}';
+      error = tr('这个频道暂时播不了：${e.message}', 'This channel can\'t play right now: ${e.message}');
       notifyListeners();
     }
   }
@@ -70,7 +71,7 @@ class LivePlayer extends ChangeNotifier {
     if (_disposed || c == null || _retryTimer?.isActive == true) return;
     if (_retries >= _maxRetries) {
       loading = false;
-      error = '连续 $_maxRetries 次连不上，请换个频道或稍后再试。';
+      error = tr('连续 $_maxRetries 次连不上，请换个频道或稍后再试。', 'Couldn\'t connect after $_maxRetries tries. Try another channel or try again later.');
       notifyListeners();
       return;
     }

@@ -8,6 +8,7 @@ import '../portal/mac.dart';
 import '../portal/stalker_client.dart';
 import '../update/update_checker.dart';
 import 'home_screen.dart';
+import '../l10n.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.store});
@@ -79,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
     await Clipboard.setData(ClipboardData(text: _mac.text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('MAC 已复制，可以发给服务商开通')),
+      SnackBar(content: Text(tr('MAC 已复制，可以发给服务商开通', 'MAC copied. Send it to your provider to activate.'))),
     );
   }
 
@@ -87,11 +88,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final portal = existing?.portal ?? _portal.text.trim();
     final mac = existing?.mac ?? normalizeMac(_mac.text);
     if (portal.isEmpty) {
-      setState(() => _error = '请填写门户地址。');
+      setState(() => _error = tr('请填写门户地址。', 'Please enter the portal address.'));
       return;
     }
     if (mac == null) {
-      setState(() => _error = 'MAC 格式不对，应为 12 位十六进制，例如 00:1A:79:12:34:56。');
+      setState(() => _error = tr('MAC 格式不对，应为 12 位十六进制，例如 00:1A:79:12:34:56。', 'Invalid MAC. Use 12 hex digits, for example 00:1A:79:12:34:56.'));
       return;
     }
 
@@ -124,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final account = existing ??
         PortalAccount(
-          name: _name.text.trim().isEmpty ? '我的账号' : _name.text.trim(),
+          name: _name.text.trim().isEmpty ? tr('我的账号', 'My account') : _name.text.trim(),
           portal: portal,
           mac: mac,
           serialNumber: _serial.text.trim().isEmpty ? null : _serial.text.trim(),
@@ -172,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_report == null) return;
     await Clipboard.setData(ClipboardData(text: _report!));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('诊断信息已复制')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('诊断信息已复制', 'Diagnostics copied'))));
   }
 
   Future<void> _shareReport() async {
@@ -192,13 +193,13 @@ class _LoginScreenState extends State<LoginScreen> {
     final theme = Theme.of(context);
     // 横屏一屏放下：左边填写，右边是登录按钮和已保存的账号。
     final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('添加账号', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+      Text(tr('添加账号', 'Add account'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
       const SizedBox(height: 10),
       TextField(
         controller: _portal,
         keyboardType: TextInputType.url,
         autocorrect: false,
-        decoration: _field('门户地址', hint: 'http://域名:端口/c/'),
+        decoration: _field(tr('门户地址', 'Portal address'), hint: tr('http://域名:端口/c/', 'http://host:port/c/')),
       ),
       const SizedBox(height: 10),
       Row(children: [
@@ -207,36 +208,36 @@ class _LoginScreenState extends State<LoginScreen> {
             controller: _mac,
             autocorrect: false,
             textCapitalization: TextCapitalization.characters,
-            decoration: _field('MAC 地址'),
+            decoration: _field(tr('MAC 地址', 'MAC address')),
           ),
         ),
         IconButton(
-          tooltip: '重新生成 MAC',
+          tooltip: tr('重新生成 MAC', 'Generate new MAC'),
           onPressed: _busy ? null : _regenerate,
           icon: const Icon(Icons.refresh, size: 20),
         ),
         IconButton(
-          tooltip: '复制 MAC，发给服务商开通',
+          tooltip: tr('复制 MAC，发给服务商开通', 'Copy MAC to send to your provider'),
           onPressed: _copyMac,
           icon: const Icon(Icons.copy, size: 20),
         ),
       ]),
       const SizedBox(height: 10),
-      TextField(controller: _name, decoration: _field('账号名称（可不填）')),
+      TextField(controller: _name, decoration: _field(tr('账号名称（可不填）', 'Account name (optional)'))),
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
           onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
           icon: Icon(_showAdvanced ? Icons.expand_less : Icons.expand_more, size: 18),
-          label: const Text('高级选项：序列号、设备 ID'),
+          label: Text(tr('高级选项：序列号、设备 ID', 'Advanced: serial number, device ID')),
         ),
       ),
       if (_showAdvanced)
         Row(children: [
-          Expanded(child: TextField(controller: _serial, decoration: _field('序列号'))),
+          Expanded(child: TextField(controller: _serial, decoration: _field(tr('序列号', 'Serial number')))),
           const SizedBox(width: 8),
-          Expanded(child: TextField(controller: _deviceId, decoration: _field('设备 ID'))),
+          Expanded(child: TextField(controller: _deviceId, decoration: _field(tr('设备 ID', 'Device ID')))),
         ]),
     ]);
 
@@ -247,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
           onPressed: _busy ? null : () => _login(),
           child: _busy
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('登录', style: TextStyle(fontSize: 16)),
+              : Text(tr('登录', 'Log in'), style: const TextStyle(fontSize: 16)),
         ),
       ),
       if (_error != null) ...[
@@ -261,21 +262,21 @@ class _LoginScreenState extends State<LoginScreen> {
             TextButton.icon(
               onPressed: _copyReport,
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('复制诊断信息'),
+              label: Text(tr('复制诊断信息', 'Copy diagnostics')),
             ),
             TextButton.icon(
               onPressed: _shareReport,
               icon: const Icon(Icons.send, size: 16),
-              label: const Text('发送诊断报告'),
+              label: Text(tr('发送诊断报告', 'Send report')),
             ),
           ]),
       ],
       const SizedBox(height: 12),
-      Text('已保存的账号', style: theme.textTheme.titleSmall),
+      Text(tr('已保存的账号', 'Saved accounts'), style: theme.textTheme.titleSmall),
       const SizedBox(height: 4),
       Expanded(
         child: _saved.isEmpty
-            ? Text('登录成功后会保存在这里', style: theme.textTheme.bodySmall)
+            ? Text(tr('登录成功后会保存在这里', 'Accounts appear here after you log in'), style: theme.textTheme.bodySmall)
             : ListView(children: [
                 for (final a in _saved)
                   ListTile(
@@ -286,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onTap: _busy ? null : () => setState(() => _fill(a)),
                     trailing: OutlinedButton(
                       onPressed: _busy ? null : () => _login(existing: a),
-                      child: const Text('登录'),
+                      child: Text(tr('登录', 'Log in')),
                     ),
                   ),
               ]),

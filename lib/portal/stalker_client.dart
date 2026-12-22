@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import 'models.dart';
 import 'portal_url.dart';
+import '../l10n.dart';
 
 export 'models.dart';
 
@@ -25,15 +26,15 @@ class PortalException implements Exception {
   String get message {
     switch (kind) {
       case PortalErrorKind.badUrl:
-        return '门户地址格式不对，请检查是否以 http:// 开头。';
+        return tr('门户地址格式不对，请检查是否以 http:// 开头。', 'Invalid portal address. Check that it starts with http://.');
       case PortalErrorKind.unreachable:
-        return '连不上门户，请检查地址和网络。${detail != null ? '\n诊断信息：$detail' : ''}';
+        return tr('连不上门户，请检查地址和网络。', 'Can\'t reach the portal. Check the address and your connection.') + (detail != null ? '\n${tr('诊断信息', 'Details')}: $detail' : '');
       case PortalErrorKind.macNotActivated:
-        return '这个 MAC 还没有开通，请把 MAC 发给服务商开通后再试。';
+        return tr('这个 MAC 还没有开通，请把 MAC 发给服务商开通后再试。', 'This MAC isn\'t activated yet. Send it to your provider, then try again.');
       case PortalErrorKind.expired:
-        return '账号已停用，请联系服务商。';
+        return tr('账号已停用，请联系服务商。', 'This account is disabled. Please contact your provider.');
       case PortalErrorKind.unexpectedResponse:
-        return '门户返回的内容看不懂，可能不是 Stalker 门户。${detail != null ? '\n诊断信息：$detail' : ''}';
+        return tr('门户返回的内容看不懂，可能不是 Stalker 门户。', 'The portal sent a response the app can\'t read. It may not be a Stalker portal.') + (detail != null ? '\n${tr('诊断信息', 'Details')}: $detail' : '');
     }
   }
 

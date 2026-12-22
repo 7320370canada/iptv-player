@@ -6,6 +6,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../portal/stalker_client.dart';
 import 'live_player.dart';
+import '../l10n.dart';
 
 /// 播放画面：主界面的小窗口和全屏页都用它。
 class PlayerView extends StatelessWidget {
@@ -23,8 +24,8 @@ class PlayerView extends StatelessWidget {
           listenable: live,
           builder: (context, _) {
             if (live.current == null) {
-              return const Center(
-                child: Text('点频道开始播放', style: TextStyle(color: Colors.white70)),
+              return Center(
+                child: Text(tr('点频道开始播放', 'Pick a channel to start'), style: const TextStyle(color: Colors.white70)),
               );
             }
             if (live.error != null) {
@@ -35,7 +36,7 @@ class PlayerView extends StatelessWidget {
                     Text(live.error!,
                         textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                     const SizedBox(height: 8),
-                    OutlinedButton(onPressed: live.retry, child: const Text('重试')),
+                    OutlinedButton(onPressed: live.retry, child: Text(tr('重试', 'Retry'))),
                   ]),
                 ),
               );
@@ -115,7 +116,7 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
                   child: Column(children: [
                     Row(children: [
                       IconButton(
-                        tooltip: '退出全屏',
+                        tooltip: tr('退出全屏', 'Exit fullscreen'),
                         color: Colors.white,
                         icon: const Icon(Icons.fullscreen_exit),
                         onPressed: () => Navigator.of(context).pop(),
@@ -131,7 +132,7 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
                     const Spacer(),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       IconButton(
-                        tooltip: '上一个频道',
+                        tooltip: tr('上一个频道', 'Previous channel'),
                         iconSize: 40,
                         color: Colors.white,
                         icon: const Icon(Icons.skip_previous),
@@ -139,7 +140,7 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
                       ),
                       const SizedBox(width: 40),
                       IconButton(
-                        tooltip: '下一个频道',
+                        tooltip: tr('下一个频道', 'Next channel'),
                         iconSize: 40,
                         color: Colors.white,
                         icon: const Icon(Icons.skip_next),
