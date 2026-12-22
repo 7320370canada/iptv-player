@@ -39,6 +39,15 @@ void main() {
     expect(decodePortalJson('<html>error</html>'), isNull);
   });
 
+  test('找出网页里的跳转地址', () {
+    expect(findHtmlRedirect('<meta http-equiv="refresh" content="0; url=http://1.example.com/stalker_portal/c/">'),
+        'http://1.example.com/stalker_portal/c/');
+    expect(findHtmlRedirect("<script>window.location.href = 'http://2.example.com/c/';</script>"),
+        'http://2.example.com/c/');
+    expect(findHtmlRedirect("<script>location.replace('/stalker_portal/c/')</script>"), '/stalker_portal/c/');
+    expect(findHtmlRedirect('<html>no redirect</html>'), isNull);
+  });
+
   test('按名称或频道号搜索', () {
     final channels = parseChannels({
       'data': [

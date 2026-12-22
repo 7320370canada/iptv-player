@@ -94,6 +94,20 @@ dynamic decodePortalJson(String text) {
   }
 }
 
+/// 在网页里找跳转地址：meta refresh 或者 location 赋值。
+String? findHtmlRedirect(String html) {
+  final patterns = [
+    RegExp(r'''http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*url\s*=\s*([^"'>\s]+)''', caseSensitive: false),
+    RegExp(r'''(?:window\.|document\.|top\.)?location(?:\.href)?\s*=\s*["']([^"']+)["']''', caseSensitive: false),
+    RegExp(r'''location\.(?:replace|assign)\(\s*["']([^"']+)["']''', caseSensitive: false),
+  ];
+  for (final p in patterns) {
+    final m = p.firstMatch(html);
+    if (m != null) return m.group(1)!.trim();
+  }
+  return null;
+}
+
 /// 从门户的播放命令里取出真实地址。
 /// 命令常见形式："ffmpeg http://…"、"ffrt http://…"、"auto http://…"，也可能直接是地址。
 String? extractStreamUrl(String? cmd) {

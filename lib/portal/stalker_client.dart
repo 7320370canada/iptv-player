@@ -95,7 +95,22 @@ class StalkerClient {
     _url = PortalUrl.parse(portalInput);
     if (_url == null) throw PortalException(PortalErrorKind.badUrl);
 
-    await _handshake();
+    try {
+      await _handshake();
+    } on PortalException catch (first) {
+      // 有的门户地址会跳转到另一台服务器（HTTP 跳转或网页里的跳转），跟过去再试一次。
+      final moved = await _discoverRedirect(portalInput);
+      if (moved == null) rethrow;
+      final next = PortalUrl.parse(moved);
+      if (next == null || next.candidates.first == _url!.candidates.first) rethrow;
+      log.add('门户跳转到 $moved，改用这个地址再试。');
+      _url = next;
+      try {
+        await _handshake();
+      } on PortalException catch (second) {
+        throw PortalException(second.kind, [first.detail, second.detail].whereType<String>().join('\n'));
+      }
+    }
     final profile = await _call({
       'type': 'stb',
       'action': 'get_profile',
@@ -204,6 +219,45 @@ class StalkerClient {
     } on PortalException {
       // 忽略
     }
+  }
+
+  /// 打开用户填的门户地址，跟着 HTTP 跳转和网页里的跳转走，返回最后到达的地址。
+  Future<String?> _discoverRedirect(String input) async {
+    var text = input.trim();
+    if (!text.startsWith('http://') && !text.startsWith('https://')) text = 'http://$text';
+    var current = Uri.tryParse(text);
+    if (current == null) return null;
+    var moved = false;
+    for (var hop = 0; hop < 6; hop++) {
+      http.StreamedResponse res;
+      try {
+        final req = http.Request('GET', current)
+          ..followRedirects = false
+          ..headers.addAll({'User-Agent': _userAgent, 'Accept': '*/*'});
+        res = await _http.send(req).timeout(const Duration(seconds: 15));
+      } catch (e) {
+        log.add('查找跳转时连接 $current 失败：$e');
+        break;
+      }
+      final location = res.headers['location'];
+      if (res.statusCode >= 300 && res.statusCode < 400 && location != null) {
+        await res.stream.drain<void>();
+        current = current.resolve(location);
+        moved = true;
+        log.add('HTTP ${res.statusCode} 跳转到 $current');
+        continue;
+      }
+      final body = utf8.decode(await res.stream.toBytes(), allowMalformed: true);
+      final target = findHtmlRedirect(body);
+      if (target != null) {
+        current = current.resolve(target);
+        moved = true;
+        log.add('网页跳转到 $current');
+        continue;
+      }
+      break;
+    }
+    return moved ? current.toString() : null;
   }
 
   Future<void> _handshake() async {
