@@ -183,127 +183,125 @@ class _LoginScreenState extends State<LoginScreen> {
   InputDecoration _field(String label, {String? hint}) => InputDecoration(
         labelText: label,
         hintText: hint,
+        isDense: true,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-          children: [
-            Text('添加账号', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Text('用服务商给你的门户地址和 MAC 登录', style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 20),
-            TextField(
-              controller: _portal,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              decoration: _field('门户地址', hint: 'http://域名:端口/c/'),
-            ),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: _mac,
-                  autocorrect: false,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: _field('MAC 地址'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: '重新生成 MAC',
-                onPressed: _busy ? null : _regenerate,
-                icon: const Icon(Icons.refresh),
-              ),
-              IconButton.filledTonal(
-                tooltip: '复制 MAC',
-                onPressed: _copyMac,
-                icon: const Icon(Icons.copy),
-              ),
-            ]),
-            const SizedBox(height: 6),
-            Text(
-              'App 已为这台手机生成 MAC。把它发给服务商开通后再登录，也可以改成旧机顶盒的 MAC。',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            TextField(controller: _name, decoration: _field('账号名称（可不填）')),
-            const SizedBox(height: 8),
+    // 横屏一屏放下：左边填写，右边是登录按钮和已保存的账号。
+    final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('添加账号', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 10),
+      TextField(
+        controller: _portal,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        decoration: _field('门户地址', hint: 'http://域名:端口/c/'),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _mac,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.characters,
+            decoration: _field('MAC 地址'),
+          ),
+        ),
+        IconButton(
+          tooltip: '重新生成 MAC',
+          onPressed: _busy ? null : _regenerate,
+          icon: const Icon(Icons.refresh, size: 20),
+        ),
+        IconButton(
+          tooltip: '复制 MAC，发给服务商开通',
+          onPressed: _copyMac,
+          icon: const Icon(Icons.copy, size: 20),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      TextField(controller: _name, decoration: _field('账号名称（可不填）')),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
+          icon: Icon(_showAdvanced ? Icons.expand_less : Icons.expand_more, size: 18),
+          label: const Text('高级选项：序列号、设备 ID'),
+        ),
+      ),
+      if (_showAdvanced)
+        Row(children: [
+          Expanded(child: TextField(controller: _serial, decoration: _field('序列号'))),
+          const SizedBox(width: 8),
+          Expanded(child: TextField(controller: _deviceId, decoration: _field('设备 ID'))),
+        ]),
+    ]);
+
+    final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 48,
+        child: FilledButton(
+          onPressed: _busy ? null : () => _login(),
+          child: _busy
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Text('登录', style: TextStyle(fontSize: 16)),
+        ),
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 8),
+        Text(_error!,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: theme.colorScheme.error, fontSize: 13)),
+        if (_report != null)
+          Row(children: [
             TextButton.icon(
-              onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
-              icon: Icon(_showAdvanced ? Icons.expand_less : Icons.expand_more),
-              label: const Text('高级选项：序列号、设备 ID'),
+              onPressed: _copyReport,
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('复制诊断信息'),
             ),
-            if (_showAdvanced) ...[
-              TextField(controller: _serial, decoration: _field('序列号（门户要求时才填）')),
-              const SizedBox(height: 12),
-              TextField(controller: _deviceId, decoration: _field('设备 ID（门户要求时才填）')),
-              const SizedBox(height: 8),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-              if (_report != null) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _copyReport,
-                      icon: const Icon(Icons.copy, size: 18),
-                      label: const Text('复制诊断信息'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _shareReport,
-                      icon: const Icon(Icons.send, size: 18),
-                      label: const Text('发送诊断报告'),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 4),
-                Text('选 Gmail，发给你自己的邮箱，标题保持“IPTV 诊断报告”。',
-                    style: theme.textTheme.bodySmall),
-              ],
-            ],
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                onPressed: _busy ? null : () => _login(),
-                child: _busy
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('登录', style: TextStyle(fontSize: 16)),
-              ),
+            TextButton.icon(
+              onPressed: _shareReport,
+              icon: const Icon(Icons.send, size: 16),
+              label: const Text('发送诊断报告'),
             ),
-            if (_saved.isNotEmpty) ...[
-              const SizedBox(height: 28),
-              Text('已保存的账号', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              for (final a in _saved)
-                Card(
-                  child: ListTile(
-                    title: Text(a.name),
+          ]),
+      ],
+      const SizedBox(height: 12),
+      Text('已保存的账号', style: theme.textTheme.titleSmall),
+      const SizedBox(height: 4),
+      Expanded(
+        child: _saved.isEmpty
+            ? Text('登录成功后会保存在这里', style: theme.textTheme.bodySmall)
+            : ListView(children: [
+                for (final a in _saved)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text(a.mac),
+                    onTap: _busy ? null : () => setState(() => _fill(a)),
                     trailing: OutlinedButton(
                       onPressed: _busy ? null : () => _login(existing: a),
                       child: const Text('登录'),
                     ),
                   ),
-                ),
-            ],
-          ],
-        ),
-        ),
+              ]),
+      ),
+    ]);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 3, child: SingleChildScrollView(child: form)),
+            const SizedBox(width: 20),
+            Expanded(flex: 2, child: side),
+          ]),
         ),
       ),
     );
