@@ -17,6 +17,8 @@
 
 装过一次以后，App 每次启动会自动检查新版本，有新版就提示下载。
 
+签名钥匙存在仓库 Settings → Secrets and variables → Actions 里，名字是 `ANDROID_KEYSTORE_BASE64`。每次都用这把钥匙签名，新版才能覆盖安装。钥匙不在仓库里，请另外保存好。
+
 ## 在电脑上跑起来
 
 1. 安装 Flutter：https://docs.flutter.dev/get-started/install

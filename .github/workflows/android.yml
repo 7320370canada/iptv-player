@@ -39,6 +39,20 @@ jobs:
           sed -i 's#android:label="iptv_player"#android:label="IPTV 播放器"#' "$MANIFEST"
           cat "$MANIFEST"
 
+      - name: Use the private signing key
+        # 钥匙存在仓库的 Secrets 里（ANDROID_KEYSTORE_BASE64），每次用同一把签名，安卓才允许覆盖安装。
+        # 没设置时退回到 GitHub 临时生成的钥匙，这样打出来的包不能覆盖旧版。
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE_B64" | tr -d ' \n\r' | base64 -d > ~/.android/debug.keystore
+            echo "Using the private signing key."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; this APK cannot update an existing install."
+          fi
+
       - run: flutter pub get
 
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
