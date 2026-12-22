@@ -220,7 +220,8 @@ class StalkerClient {
       } on PortalException catch (e) {
         lastError = e;
       }
-      if (lastError?.detail != null) details.add(lastError!.detail!);
+      final d = lastError.detail;
+      if (d != null) details.add(d);
     }
     // 所有地址都试过：只要有一个连上了，就报“看不懂”，否则报“连不上”。
     final kind = lastError?.kind ?? PortalErrorKind.unreachable;
