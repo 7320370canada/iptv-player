@@ -21,7 +21,7 @@ class HomeScreen extends StatefulWidget {
     required this.store,
   });
 
-  final StalkerClient client;
+  final PortalClient client;
   final PortalAccount account;
   final PortalAccountInfo info;
   final AccountStore store;

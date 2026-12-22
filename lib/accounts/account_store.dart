@@ -10,7 +10,16 @@ class PortalAccount {
     required this.mac,
     this.serialNumber,
     this.deviceId,
+    this.type = 'stalker',
+    this.username,
+    this.password,
   });
+
+  /// 'stalker'（MAC 登录）或 'xtream'（Xtream Codes）。
+  final String type;
+  final String? username;
+  final String? password;
+  bool get isXtream => type == 'xtream';
 
   final String name;
   final String portal;
@@ -18,7 +27,7 @@ class PortalAccount {
   final String? serialNumber;
   final String? deviceId;
 
-  String get key => '$portal|$mac';
+  String get key => isXtream ? 'xtream|$portal|$username' : '$portal|$mac';
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -26,6 +35,9 @@ class PortalAccount {
         'mac': mac,
         'serialNumber': serialNumber,
         'deviceId': deviceId,
+        'type': type,
+        'username': username,
+        'password': password,
       };
 
   factory PortalAccount.fromJson(Map<String, dynamic> j) => PortalAccount(
@@ -34,6 +46,9 @@ class PortalAccount {
         mac: j['mac'] as String,
         serialNumber: j['serialNumber'] as String?,
         deviceId: j['deviceId'] as String?,
+        type: j['type'] as String? ?? 'stalker',
+        username: j['username'] as String?,
+        password: j['password'] as String?,
       );
 }
 

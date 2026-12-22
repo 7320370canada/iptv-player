@@ -13,6 +13,7 @@ enum PortalErrorKind {
   badUrl,
   unreachable,
   macNotActivated,
+  badCredentials,
   expired,
   unexpectedResponse,
 }
@@ -31,6 +32,8 @@ class PortalException implements Exception {
         return tr('连不上门户，请检查地址和网络。', 'Can\'t reach the portal. Check the address and your connection.') + (detail != null ? '\n${tr('诊断信息', 'Details')}: $detail' : '');
       case PortalErrorKind.macNotActivated:
         return tr('这个 MAC 还没有开通，请把 MAC 发给服务商开通后再试。', 'This MAC isn\'t activated yet. Send it to your provider, then try again.');
+      case PortalErrorKind.badCredentials:
+        return tr('用户名或密码不对，请检查后再试。', 'Wrong username or password. Please check and try again.');
       case PortalErrorKind.expired:
         return tr('账号已停用，请联系服务商。', 'This account is disabled. Please contact your provider.');
       case PortalErrorKind.unexpectedResponse:
@@ -52,7 +55,22 @@ class PortalAccountInfo {
 }
 
 /// Stalker / Ministra 门户客户端：模仿 MAG 机顶盒和门户通信。
-class StalkerClient {
+/// 门户客户端的共同接口：Stalker（MAC 登录）和 Xtream Codes 都实现它，
+/// 主界面和播放器只认这个接口。
+abstract class PortalClient {
+  /// 每次请求的记录，用来生成诊断报告。不记 MAC、密码和令牌。
+  List<String> get log;
+  Future<PortalAccountInfo> login();
+  Future<List<Genre>> getGenres();
+  Future<List<Channel>> getChannels();
+  Future<List<EpgItem>> getShortEpg(Channel channel, {int size = 10});
+  Future<String> resolveStreamUrl(Channel channel);
+  Map<String, String> get streamHeaders;
+  Future<void> keepAlive();
+  void close();
+}
+
+class StalkerClient implements PortalClient {
   StalkerClient({
     required this.portalInput,
     required this.mac,
@@ -70,7 +88,7 @@ class StalkerClient {
 
   final http.Client _http;
 
-  /// 每次请求的记录，用来生成诊断报告。不记 MAC 和令牌。
+  @override
   final List<String> log = [];
 
   PortalUrl? _url;
@@ -92,6 +110,7 @@ class StalkerClient {
       };
 
   /// 握手并读取账号资料（不读取到期日）。成功后可以继续拿频道。
+  @override
   Future<PortalAccountInfo> login() async {
     _url = PortalUrl.parse(portalInput);
     if (_url == null) throw PortalException(PortalErrorKind.badUrl);
@@ -144,12 +163,14 @@ class StalkerClient {
   Uri? get portalBase => _url?.base;
 
   /// 频道分类。
+  @override
   Future<List<Genre>> getGenres() async {
     final js = await _call({'type': 'itv', 'action': 'get_genres'});
     return parseGenres(js);
   }
 
   /// 全部直播频道。先用 get_all_channels，没有结果再按页拉 get_ordered_list。
+  @override
   Future<List<Channel>> getChannels() async {
     try {
       final js = await _call({'type': 'itv', 'action': 'get_all_channels'});
@@ -182,6 +203,7 @@ class StalkerClient {
   }
 
   /// 这个频道接下来的节目（当前节目在最前）。没有节目单时返回空列表。
+  @override
   Future<List<EpgItem>> getShortEpg(Channel channel, {int size = 10}) async {
     try {
       final js = await _call({
@@ -197,9 +219,11 @@ class StalkerClient {
   }
 
   /// 播放时带给视频流的请求头，有的服务器只认机顶盒的 User-Agent。
+  @override
   Map<String, String> get streamHeaders => {'User-Agent': _userAgent};
 
   /// 向门户换出这个频道当下的播放地址。
+  @override
   Future<String> resolveStreamUrl(Channel channel) async {
     try {
       final js = await _call({
@@ -223,6 +247,7 @@ class StalkerClient {
   }
 
   /// 观看时定时向门户报到，避免被踢下线。失败不影响播放。
+  @override
   Future<void> keepAlive() async {
     try {
       await _call({
@@ -338,5 +363,6 @@ class StalkerClient {
     return t.length > max ? '${t.substring(0, max)}…' : (t.isEmpty ? '（空）' : t);
   }
 
+  @override
   void close() => _http.close();
 }

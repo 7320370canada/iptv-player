@@ -26,7 +26,10 @@ class AccountScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 16),
           _row(tr('门户', 'Portal'), account.portal),
-          _row('MAC', account.mac),
+          if (account.isXtream)
+            _row(tr('用户名', 'Username'), account.username ?? '')
+          else
+            _row('MAC', account.mac),
           if (info.login != null && info.login!.isNotEmpty) _row(tr('账号', 'Account'), info.login!),
         ],
       ),

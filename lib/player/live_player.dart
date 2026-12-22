@@ -25,7 +25,7 @@ class LivePlayer extends ChangeNotifier {
     _keepAlive = Timer.periodic(const Duration(seconds: 120), (_) => client.keepAlive());
   }
 
-  final StalkerClient client;
+  final PortalClient client;
   final Player player = Player();
   late final VideoController video = VideoController(player);
 

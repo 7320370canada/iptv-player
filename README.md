@@ -2,7 +2,7 @@
 
 手机 IPTV 播放器，用 Flutter 写。第一版只出安卓版，以后可以直接加 iPhone 版。App 只是播放器，不带任何频道，内容来自用户登录的门户。
 
-第一版只支持 Stalker / Ministra 门户的 MAC 登录。
+支持两种登录：Stalker / Ministra 门户的 MAC 登录，和 Xtream Codes（服务器地址 + 用户名 + 密码）。
 
 ## 进度
 
