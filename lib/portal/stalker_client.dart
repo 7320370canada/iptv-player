@@ -180,6 +180,21 @@ class StalkerClient {
     return all;
   }
 
+  /// 这个频道接下来的节目（当前节目在最前）。没有节目单时返回空列表。
+  Future<List<EpgItem>> getShortEpg(Channel channel, {int size = 10}) async {
+    try {
+      final js = await _call({
+        'type': 'itv',
+        'action': 'get_short_epg',
+        'ch_id': channel.id,
+        'size': '$size',
+      });
+      return parseEpg(js);
+    } on PortalException {
+      return const [];
+    }
+  }
+
   /// 播放时带给视频流的请求头，有的服务器只认机顶盒的 User-Agent。
   Map<String, String> get streamHeaders => {'User-Agent': _userAgent};
 

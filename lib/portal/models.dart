@@ -94,6 +94,51 @@ dynamic decodePortalJson(String text) {
   }
 }
 
+/// 节目单里的一个节目。
+class EpgItem {
+  const EpgItem({required this.title, required this.start, required this.end, this.description});
+
+  final String title;
+  final DateTime? start;
+  final DateTime? end;
+  final String? description;
+
+  /// 用开始时间显示，例如 20:30。
+  String get startText => start == null ? '' : _hhmm(start!);
+  String get endText => end == null ? '' : _hhmm(end!);
+
+  bool isNow(DateTime now) =>
+      start != null && end != null && !now.isBefore(start!) && now.isBefore(end!);
+}
+
+String _hhmm(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// 解析 get_short_epg 返回的 js。时间优先用 start_timestamp / stop_timestamp（秒）。
+List<EpgItem> parseEpg(dynamic js) {
+  final data = js is Map ? js['data'] : js;
+  if (data is! List) return const [];
+  DateTime? ts(dynamic v) {
+    final n = int.tryParse(v?.toString() ?? '');
+    return n == null || n <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(n * 1000);
+  }
+
+  final out = <EpgItem>[];
+  for (final e in data) {
+    if (e is! Map) continue;
+    final title = e['name']?.toString().trim() ?? '';
+    if (title.isEmpty) continue;
+    final desc = e['descr']?.toString().trim();
+    out.add(EpgItem(
+      title: title,
+      start: ts(e['start_timestamp']) ?? DateTime.tryParse(e['time']?.toString() ?? ''),
+      end: ts(e['stop_timestamp']) ?? DateTime.tryParse(e['time_to']?.toString() ?? ''),
+      description: desc == null || desc.isEmpty ? null : desc,
+    ));
+  }
+  return out;
+}
+
 /// 在网页里找跳转地址：meta refresh 或者 location 赋值。
 String? findHtmlRedirect(String html) {
   final patterns = [

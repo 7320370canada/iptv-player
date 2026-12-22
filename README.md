@@ -49,5 +49,5 @@
 - `lib/portal/portal_url.dart`：把用户填的门户地址整理成接口地址
 - `lib/portal/stalker_client.dart`：和门户通信：握手、读取账号资料、拉取分类和频道
 - `lib/accounts/account_store.dart`：账号和 MAC 存在手机的加密存储里
-- `lib/screens/`：登录、频道列表、账号信息
-- `lib/player/player_screen.dart`：播放界面，换播放器只改这里
+- `lib/screens/home_screen.dart`：横屏主界面：分组、频道、播放窗口、节目单
+- `lib/player/`：播放核心和全屏播放，换播放器只改这里

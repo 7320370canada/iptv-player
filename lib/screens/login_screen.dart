@@ -7,7 +7,7 @@ import '../accounts/account_store.dart';
 import '../portal/mac.dart';
 import '../portal/stalker_client.dart';
 import '../update/update_checker.dart';
-import 'channels_screen.dart';
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.store});
@@ -122,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = false);
     // ChannelsScreen 用完会关闭 client。
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ChannelsScreen(client: client, account: account, info: info, store: _store),
+      builder: (_) => HomeScreen(client: client, account: account, info: info, store: _store),
     ));
     final saved = await _store.load();
     if (mounted) setState(() => _saved = saved);
@@ -174,7 +174,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: Center(
+          child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           children: [
             Text('添加账号', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
@@ -282,6 +285,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
             ],
           ],
+        ),
+        ),
         ),
       ),
     );

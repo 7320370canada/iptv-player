@@ -48,6 +48,19 @@ void main() {
     expect(findHtmlRedirect('<html>no redirect</html>'), isNull);
   });
 
+  test('解析节目单', () {
+    final items = parseEpg([
+      {'name': '早间新闻', 'start_timestamp': '1797900000', 'stop_timestamp': '1797903600', 'descr': '每日新闻'},
+      {'name': '', 'start_timestamp': '1797903600'},
+      {'name': '财经', 'time': '2026-12-22 09:00:00', 'time_to': '2026-12-22 10:00:00'},
+    ]);
+    expect(items.length, 2);
+    expect(items.first.description, '每日新闻');
+    expect(items.first.end!.difference(items.first.start!).inMinutes, 60);
+    expect(items.last.startText, '09:00');
+    expect(items.last.isNow(DateTime(2026, 12, 22, 9, 30)), isTrue);
+  });
+
   test('按名称或频道号搜索', () {
     final channels = parseChannels({
       'data': [
