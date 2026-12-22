@@ -33,6 +33,12 @@ void main() {
     expect(extractStreamUrl(null), isNull);
   });
 
+  test('解析带 BOM 或夹杂文字的 JSON', () {
+    expect(decodePortalJson('\uFEFF{"js":{"token":"a"}}')['js']['token'], 'a');
+    expect(decodePortalJson('callback({"js":{"token":"b"}});')['js']['token'], 'b');
+    expect(decodePortalJson('<html>error</html>'), isNull);
+  });
+
   test('按名称或频道号搜索', () {
     final channels = parseChannels({
       'data': [

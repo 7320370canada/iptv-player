@@ -27,13 +27,13 @@ class PortalException implements Exception {
       case PortalErrorKind.badUrl:
         return '门户地址格式不对，请检查是否以 http:// 开头。';
       case PortalErrorKind.unreachable:
-        return '连不上门户，请检查地址和网络。';
+        return '连不上门户，请检查地址和网络。${detail != null ? '\n诊断信息：$detail' : ''}';
       case PortalErrorKind.macNotActivated:
         return '这个 MAC 还没有开通，请把 MAC 发给服务商开通后再试。';
       case PortalErrorKind.expired:
         return '账号已停用，请联系服务商。';
       case PortalErrorKind.unexpectedResponse:
-        return '门户返回的内容看不懂，可能不是 Stalker 门户。';
+        return '门户返回的内容看不懂，可能不是 Stalker 门户。${detail != null ? '\n诊断信息：$detail' : ''}';
     }
   }
 
@@ -204,6 +204,7 @@ class StalkerClient {
 
   Future<void> _handshake() async {
     PortalException? lastError;
+    final details = <String>[];
     for (final endpoint in _url!.candidates) {
       _endpoint = endpoint;
       _token = null;
@@ -214,12 +215,16 @@ class StalkerClient {
           _token = token;
           return;
         }
-        lastError = PortalException(PortalErrorKind.unexpectedResponse, 'no token');
+        lastError = PortalException(
+            PortalErrorKind.unexpectedResponse, '${endpoint.path} 没有返回令牌：${_snippet(jsonEncode(js))}');
       } on PortalException catch (e) {
         lastError = e;
       }
+      if (lastError?.detail != null) details.add(lastError!.detail!);
     }
-    throw lastError ?? PortalException(PortalErrorKind.unreachable);
+    // 所有地址都试过：只要有一个连上了，就报“看不懂”，否则报“连不上”。
+    final kind = lastError?.kind ?? PortalErrorKind.unreachable;
+    throw PortalException(kind, details.isEmpty ? null : details.join('\n'));
   }
 
   /// 调用门户接口，返回 JSON 里的 js 部分。
@@ -234,16 +239,20 @@ class StalkerClient {
     } catch (e) {
       throw PortalException(PortalErrorKind.unreachable, e.toString());
     }
+    final text = utf8.decode(res.bodyBytes, allowMalformed: true);
     if (res.statusCode != 200) {
-      throw PortalException(PortalErrorKind.unreachable, 'HTTP ${res.statusCode}');
+      throw PortalException(PortalErrorKind.unreachable,
+          '${uri.path} 返回 HTTP ${res.statusCode}：${_snippet(text)}');
     }
-    try {
-      final body = jsonDecode(utf8.decode(res.bodyBytes));
-      if (body is Map && body.containsKey('js')) return body['js'];
-    } on FormatException {
-      // 落到下面
-    }
-    throw PortalException(PortalErrorKind.unexpectedResponse, 'not json');
+    final body = decodePortalJson(text);
+    if (body is Map && body.containsKey('js')) return body['js'];
+    throw PortalException(
+        PortalErrorKind.unexpectedResponse, '${uri.path} 返回：${_snippet(text)}');
+  }
+
+  static String _snippet(String s) {
+    final t = s.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.length > 120 ? '${t.substring(0, 120)}…' : (t.isEmpty ? '（空）' : t);
   }
 
   void close() => _http.close();

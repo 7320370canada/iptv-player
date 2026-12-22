@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// 门户里的一个频道分类。
 class Genre {
   const Genre({required this.id, required this.title});
@@ -70,6 +72,26 @@ String? _logoUrl(String? raw, Uri? base) {
   if (s.startsWith('http://') || s.startsWith('https://')) return s;
   if (base == null) return null;
   return base.resolve(s.startsWith('/') ? s.substring(1) : s).toString();
+}
+
+/// 解析门户返回的 JSON。去掉开头的 BOM；前后夹着别的文字时，取第一个 { 到最后一个 }。
+dynamic decodePortalJson(String text) {
+  var t = text.trim();
+  if (t.startsWith('\uFEFF')) t = t.substring(1).trim();
+  try {
+    return jsonDecode(t);
+  } on FormatException {
+    final start = t.indexOf('{');
+    final end = t.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        return jsonDecode(t.substring(start, end + 1));
+      } on FormatException {
+        return null;
+      }
+    }
+    return null;
+  }
 }
 
 /// 从门户的播放命令里取出真实地址。

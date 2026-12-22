@@ -37,6 +37,7 @@ class PortalUrl {
       candidates = [
         uri.replace(path: '$path/portal.php', query: null, fragment: null),
         uri.replace(path: '$path/stalker_portal/server/load.php', query: null, fragment: null),
+        uri.replace(path: '$path/server/load.php', query: null, fragment: null),
       ];
     }
     return PortalUrl._(root, candidates);
