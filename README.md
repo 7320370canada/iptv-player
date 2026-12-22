@@ -15,6 +15,8 @@
 
 最新安装包：https://github.com/7320370canada/iptv-player/releases/latest/download/iptv-player.apk
 
+装过一次以后，App 每次启动会自动检查新版本，有新版就提示下载。
+
 ## 在电脑上跑起来
 
 1. 安装 Flutter：https://docs.flutter.dev/get-started/install

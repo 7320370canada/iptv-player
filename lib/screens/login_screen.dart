@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../accounts/account_store.dart';
 import '../portal/mac.dart';
 import '../portal/stalker_client.dart';
+import '../update/update_checker.dart';
 import 'channels_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -32,6 +33,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _init();
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkForUpdate(context));
   }
 
   Future<void> _init() async {

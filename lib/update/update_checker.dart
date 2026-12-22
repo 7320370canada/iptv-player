@@ -1,0 +1,53 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// GitHub 上每次打包都会发布一个 build-N 版本，N 就是 App 的构建号。
+const _latestReleaseApi =
+    'https://api.github.com/repos/7320370canada/iptv-player/releases/latest';
+const _downloadUrl =
+    'https://github.com/7320370canada/iptv-player/releases/latest/download/iptv-player.apk';
+
+/// 从 "build-12" 这样的标签里取出 12。
+int? buildNumberFromTag(String? tag) {
+  if (tag == null) return null;
+  final m = RegExp(r'(\d+)$').firstMatch(tag.trim());
+  return m == null ? null : int.tryParse(m.group(1)!);
+}
+
+/// 启动时调用：有新版本就弹窗问要不要更新。检查失败时什么都不做。
+Future<void> checkForUpdate(BuildContext context) async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    final current = int.tryParse(info.buildNumber) ?? 0;
+    final res = await http
+        .get(Uri.parse(_latestReleaseApi), headers: {'Accept': 'application/vnd.github+json'})
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) return;
+    final json = jsonDecode(res.body);
+    final latest = buildNumberFromTag(json is Map ? json['tag_name']?.toString() : null);
+    if (latest == null || latest <= current) return;
+    if (!context.mounted) return;
+
+    final update = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('有新版本'),
+        content: Text('新版本 $latest 已经可以安装（当前是 $current）。'
+            '点“立即更新”会下载安装包，下载完点开它安装即可。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('以后再说')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('立即更新')),
+        ],
+      ),
+    );
+    if (update == true) {
+      await launchUrl(Uri.parse(_downloadUrl), mode: LaunchMode.externalApplication);
+    }
+  } catch (_) {
+    // 没网或 GitHub 暂时不可用时，不打扰用户。
+  }
+}

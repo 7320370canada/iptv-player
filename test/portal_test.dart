@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/portal/mac.dart';
 import 'package:iptv_player/portal/portal_url.dart';
+import 'package:iptv_player/update/update_checker.dart';
 
 void main() {
   group('MAC', () {
@@ -17,6 +18,13 @@ void main() {
       expect(normalizeMac('001A79123456'), '00:1A:79:12:34:56');
       expect(normalizeMac('00:1A:79:12:34'), isNull);
     });
+  });
+
+  test('从版本标签取构建号', () {
+    expect(buildNumberFromTag('build-12'), 12);
+    expect(buildNumberFromTag('v1'), 1);
+    expect(buildNumberFromTag('latest'), isNull);
+    expect(buildNumberFromTag(null), isNull);
   });
 
   group('门户地址', () {
