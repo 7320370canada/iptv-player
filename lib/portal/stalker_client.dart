@@ -69,6 +69,9 @@ class StalkerClient {
 
   final http.Client _http;
 
+  /// 每次请求的记录，用来生成诊断报告。不记 MAC 和令牌。
+  final List<String> log = [];
+
   PortalUrl? _url;
   Uri? _endpoint;
   String? _token;
@@ -235,12 +238,19 @@ class StalkerClient {
       'JsHttpRequest': '1-xml',
     });
     http.Response res;
+    final action = params['action'] ?? '';
     try {
       res = await _http.get(uri, headers: _headers).timeout(const Duration(seconds: 15));
     } catch (e) {
+      log.add('${uri.scheme}://${uri.host}:${uri.port}${uri.path} [$action] 连接失败：$e');
       throw PortalException(PortalErrorKind.unreachable, e.toString());
     }
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);
+    final finalUrl = res.request?.url;
+    final redirected = finalUrl != null && finalUrl.path != uri.path ? '，跳转到 ${finalUrl.path}' : '';
+    log.add('${uri.scheme}://${uri.host}:${uri.port}${uri.path} [$action] HTTP ${res.statusCode}'
+        '$redirected，类型 ${res.headers['content-type'] ?? '无'}，长度 ${res.bodyBytes.length}，'
+        '内容：${_snippet(text.replaceAll(RegExp(r'"token"\s*:\s*"[^"]*"'), '"token":"***"'), 400)}');
     if (res.statusCode != 200) {
       throw PortalException(PortalErrorKind.unreachable,
           '${uri.path} 返回 HTTP ${res.statusCode}：${_snippet(text)}');
@@ -251,9 +261,9 @@ class StalkerClient {
         PortalErrorKind.unexpectedResponse, '${uri.path} 返回：${_snippet(text)}');
   }
 
-  static String _snippet(String s) {
+  static String _snippet(String s, [int max = 120]) {
     final t = s.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return t.length > 120 ? '${t.substring(0, 120)}…' : (t.isEmpty ? '（空）' : t);
+    return t.length > max ? '${t.substring(0, max)}…' : (t.isEmpty ? '（空）' : t);
   }
 
   void close() => _http.close();

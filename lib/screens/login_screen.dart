@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../accounts/account_store.dart';
 import '../portal/mac.dart';
@@ -27,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showAdvanced = false;
   bool _busy = false;
   String? _error;
+  String? _report;
   List<PortalAccount> _saved = [];
 
   @override
@@ -79,6 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _report = null;
     });
     final client = StalkerClient(
       portalInput: portal,
@@ -91,9 +95,11 @@ class _LoginScreenState extends State<LoginScreen> {
       info = await client.login();
     } on PortalException catch (e) {
       client.close();
+      final report = await _buildReport(portal, mac, e, client.log);
       if (mounted) {
         setState(() {
           _error = e.message;
+          _report = report;
           _busy = false;
         });
       }
@@ -120,6 +126,41 @@ class _LoginScreenState extends State<LoginScreen> {
     ));
     final saved = await _store.load();
     if (mounted) setState(() => _saved = saved);
+  }
+
+  Future<String> _buildReport(
+      String portal, String mac, PortalException e, List<String> log) async {
+    var version = '未知';
+    try {
+      final info = await PackageInfo.fromPlatform();
+      version = '${info.version} (${info.buildNumber})';
+    } catch (_) {}
+    // MAC 只留前后几位，中间打码。
+    final masked = mac.length == 17 ? '${mac.substring(0, 9)}**:**:${mac.substring(15)}' : '***';
+    return [
+      'IPTV 诊断报告',
+      '时间：${DateTime.now().toIso8601String()}',
+      'App 版本：$version',
+      '门户地址：$portal',
+      'MAC：$masked',
+      '高级选项：序列号${_serial.text.trim().isEmpty ? '未填' : '已填'}，设备 ID${_deviceId.text.trim().isEmpty ? '未填' : '已填'}',
+      '结果：${e.kind.name}',
+      '',
+      '请求记录：',
+      ...log.map((l) => '- $l'),
+    ].join('\n');
+  }
+
+  Future<void> _copyReport() async {
+    if (_report == null) return;
+    await Clipboard.setData(ClipboardData(text: _report!));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('诊断信息已复制')));
+  }
+
+  Future<void> _shareReport() async {
+    if (_report == null) return;
+    await Share.share(_report!, subject: 'IPTV 诊断报告');
   }
 
   InputDecoration _field(String label, {String? hint}) => InputDecoration(
@@ -190,6 +231,29 @@ class _LoginScreenState extends State<LoginScreen> {
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              if (_report != null) ...[
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _copyReport,
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: const Text('复制诊断信息'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _shareReport,
+                      icon: const Icon(Icons.send, size: 18),
+                      label: const Text('发送诊断报告'),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 4),
+                Text('选 Gmail，发给你自己的邮箱，标题保持“IPTV 诊断报告”。',
+                    style: theme.textTheme.bodySmall),
+              ],
             ],
             const SizedBox(height: 16),
             SizedBox(
