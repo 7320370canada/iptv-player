@@ -11,6 +11,10 @@
 - [x] 阶段 3：播放（media_kit）、上下切台、全屏、断线重连
 - [ ] 阶段 4：测试，打包安卓 APK
 
+## 下载安卓安装包
+
+最新安装包：https://github.com/7320370canada/iptv-player/releases/latest/download/iptv-player.apk
+
 ## 在电脑上跑起来
 
 1. 安装 Flutter：https://docs.flutter.dev/get-started/install

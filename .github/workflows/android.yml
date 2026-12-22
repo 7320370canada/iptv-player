@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -43,9 +46,21 @@ jobs:
       - run: flutter test
 
       - name: Build APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk iptv-player.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: iptv-player-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish download link
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 安装包 ${{ github.run_number }}
+          body: 自动打包的安卓安装包，下载 iptv-player.apk 直接安装。
+          make_latest: true
+          files: iptv-player.apk
