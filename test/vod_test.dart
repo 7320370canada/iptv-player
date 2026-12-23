@@ -44,4 +44,15 @@ void main() {
     expect(info.length, 2);
     expect(info[1].episodes.first.id, '20');
   });
+  test('stalker nodes (new portal)', () {
+    final n = parseStalkerNodes({
+      'total_items': '2',
+      'data': [
+        {'id': '177667', 'name': 'Season 1. X', 'is_season': true, 'season_number': '1'},
+        {'id': '9', 'name': 'file', 'cmd': '/media/file_9.mpg', 'is_file': true},
+      ]
+    });
+    expect(n.first.isSeason, isTrue);
+    expect(n.last.cmd, '/media/file_9.mpg');
+  });
 }

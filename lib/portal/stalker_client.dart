@@ -304,20 +304,71 @@ class StalkerClient implements PortalClient {
     return VodPage(result.items.where((i) => i.isSeries == series).toList(), hasMore: result.hasMore);
   }
 
+  /// 新版门户的下一层列表（季、集或文件），翻完所有页。
+  Future<(dynamic, List<StalkerVodNode>)> _nodes(String type, String movieId, String seasonId, String episodeId) async {
+    dynamic first;
+    final all = <StalkerVodNode>[];
+    for (var page = 1; page <= 30; page++) {
+      final js = await _call({
+        'type': type,
+        'action': 'get_ordered_list',
+        'movie_id': movieId,
+        'season_id': seasonId,
+        'episode_id': episodeId,
+        'category': '*',
+        'fav': '0',
+        'sortby': 'added',
+        'p': '$page',
+      });
+      first ??= js;
+      final list = parseStalkerNodes(js);
+      if (list.isEmpty) break;
+      all.addAll(list);
+      final total = js is Map ? int.tryParse(js['total_items']?.toString() ?? '') : null;
+      if (total == null || all.length >= total) break;
+    }
+    return (first, all);
+  }
+
   @override
   Future<List<VodSeason>> getSeasons(VodItem series) async {
     final type = await _seriesModule();
-    final js = await _call({
-      'type': type,
-      'action': 'get_ordered_list',
-      'movie_id': series.id,
-      'season_id': '0',
-      'episode_id': '0',
-      'category': '*',
-      'sortby': 'added',
-      'p': '1',
-    });
-    return parseStalkerSeasons(js);
+    final (js, nodes) = await _nodes(type, series.id, '0', '0');
+    if (!nodes.any((n) => n.isSeason)) return parseStalkerSeasons(js);
+    // 新版门户：剧 → 季 → 集。每一季再读一次集列表。
+    final out = <VodSeason>[];
+    var n = 0;
+    for (final s in nodes.where((n) => n.isSeason)) {
+      n++;
+      final (_, eps) = await _nodes(type, series.id, s.id, '0');
+      out.add(VodSeason(
+        title: s.name.isEmpty ? 'Season $n' : s.name,
+        episodes: [
+          for (final e in eps)
+            VodEpisode(
+              id: e.id,
+              title: e.name.isEmpty ? 'Episode ${e.number}' : e.name,
+              cmd: e.cmd,
+              number: e.number,
+              season: n,
+              seasonId: s.id,
+            ),
+        ]..sort((a, b) => a.number.compareTo(b.number)),
+      ));
+    }
+    return out.where((s) => s.episodes.isNotEmpty).toList();
+  }
+
+  /// 新版门户：影片或这一集下面的“文件”，播放要用文件的命令去换地址。
+  Future<List<String>> _fileCmds(String type, String movieId, String seasonId, String episodeId) async {
+    try {
+      final (_, nodes) = await _nodes(type, movieId, seasonId, episodeId);
+      final cmds = [for (final n in nodes) if (!n.isSeason && n.cmd.isNotEmpty) n.cmd];
+      log.add('[点播] 找到 ${cmds.length} 个文件${cmds.isEmpty ? '' : '：${_maskCmd(cmds.first)}'}');
+      return cmds;
+    } on PortalException {
+      return const [];
+    }
   }
 
   @override
@@ -325,8 +376,15 @@ class StalkerClient implements PortalClient {
     final cmd = episode?.cmd.isNotEmpty == true ? episode!.cmd : item.cmd;
     final type = episode != null ? await _seriesModule() : 'vod';
     log.add('[点播] 影片命令：${cmd.isEmpty ? '（空）' : _maskCmd(cmd)}');
-    // 不同门户认的写法不一样：先用影片自带的命令，门户说 nothing_to_play 再换常见的写法。
+    // 新版门户要先拿到“文件”那一层的命令；老门户直接用影片命令。
+    final files = episode == null
+        ? await _fileCmds(type, item.id, '0', '0')
+        : episode.seasonId != null
+            ? await _fileCmds(type, item.id, episode.seasonId!, episode.id)
+            : const <String>[];
+    // 不同门户认的写法不一样：先用文件命令，再用影片自带的命令，门户说 nothing_to_play 再换常见的写法。
     final candidates = <String>[
+      ...files,
       if (cmd.isNotEmpty) cmd,
       if (episode == null) '/media/${item.id}.mpg',
       if (episode == null && cmd.isNotEmpty && !cmd.startsWith('ffmpeg')) 'ffmpeg $cmd',
@@ -339,7 +397,7 @@ class StalkerClient implements PortalClient {
             'type': type,
             'action': 'create_link',
             'cmd': c,
-            'series': episode == null ? '' : '${episode.number}',
+            'series': episode == null || episode.seasonId != null || files.contains(c) ? '' : '${episode.number}',
             'forced_storage': storage,
             'disable_ad': '0',
             'download': '0',

@@ -52,6 +52,7 @@ class VodEpisode {
     this.cmd = '',
     this.number = 0,
     this.season = 0,
+    this.seasonId,
   });
 
   final String id;
@@ -62,6 +63,9 @@ class VodEpisode {
   final String cmd;
   final int number;
   final int season;
+
+  /// 新版 Stalker 门户（剧 → 季 → 集 → 文件）里这一集所在季的 id。
+  final String? seasonId;
 }
 
 /// 一页点播结果。Stalker 分页返回，Xtream 一次返回全部。
@@ -246,4 +250,35 @@ List<VodSeason> parseXtreamSeriesInfo(dynamic js) {
         episodes: bySeason[k]!..sort((a, b) => a.number.compareTo(b.number)),
       ),
   ];
+}
+
+/// 新版 Stalker 门户的一层列表：季（is_season）、集（is_episode）或文件（is_file）。
+class StalkerVodNode {
+  const StalkerVodNode({required this.id, required this.name, required this.cmd, this.number = 0, this.isSeason = false});
+  final String id;
+  final String name;
+  final String cmd;
+  final int number;
+  final bool isSeason;
+}
+
+List<StalkerVodNode> parseStalkerNodes(dynamic js) {
+  final data = js is Map ? js['data'] : js;
+  if (data is! List) return const [];
+  final out = <StalkerVodNode>[];
+  for (final d in data) {
+    if (d is! Map) continue;
+    final id = _str(d['id']);
+    if (id == null) continue;
+    final isSeason = d['is_season'] == true || d['is_season']?.toString() == '1' || d['is_season']?.toString() == 'true';
+    final num = int.tryParse(d['series_number']?.toString() ?? d['season_number']?.toString() ?? '') ?? 0;
+    out.add(StalkerVodNode(
+      id: id,
+      name: _str(d['name']) ?? _str(d['season_name']) ?? '',
+      cmd: d['cmd']?.toString() ?? '',
+      number: num,
+      isSeason: isSeason,
+    ));
+  }
+  return out;
 }
