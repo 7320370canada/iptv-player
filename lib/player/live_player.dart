@@ -23,6 +23,7 @@ class LivePlayer extends ChangeNotifier {
       if (_logLines >= 8) return;
       final level = l.level.toLowerCase();
       if (level != 'error' && level != 'fatal' && level != 'warn') return;
+      if (l.text.contains('_setProperty(osc')) return; // 播放器自带的无害提示
       _logLines++;
       _note('播放器日志 [${l.prefix}/$level]：${maskStreamUrl(l.text.trim())}');
     }));

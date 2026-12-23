@@ -79,6 +79,7 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
       // 播放器内部的警告和错误（比如 HTTP 403、找不到解码器），最多记 12 条。
       final level = l.level.toLowerCase();
       if (_logLines >= 12 || (level != 'error' && level != 'fatal' && level != 'warn')) return;
+      if (l.text.contains('_setProperty(osc')) return; // 播放器自带的无害提示
       _logLines++;
       _note('播放器日志 [${l.prefix}/$level]：${maskStreamUrl(l.text.trim())}');
     }));

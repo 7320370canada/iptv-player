@@ -323,25 +323,53 @@ class StalkerClient implements PortalClient {
   @override
   Future<String> resolveVodUrl(VodItem item, {VodEpisode? episode}) async {
     final cmd = episode?.cmd.isNotEmpty == true ? episode!.cmd : item.cmd;
-    try {
-      final js = await _call({
-        'type': episode != null ? await _seriesModule() : 'vod',
-        'action': 'create_link',
-        'cmd': cmd,
-        'series': episode == null ? '' : '${episode.number}',
-        'forced_storage': '0',
-        'disable_ad': '0',
-        'download': '0',
-      });
-      final link = js is Map ? js['cmd']?.toString() : js?.toString();
-      final url = extractStreamUrl(link);
-      if (url != null) return url;
-    } on PortalException {
-      // 换不出来时，试试命令里本来的地址。
+    final type = episode != null ? await _seriesModule() : 'vod';
+    log.add('[点播] 影片命令：${cmd.isEmpty ? '（空）' : _maskCmd(cmd)}');
+    // 不同门户认的写法不一样：先用影片自带的命令，门户说 nothing_to_play 再换常见的写法。
+    final candidates = <String>[
+      if (cmd.isNotEmpty) cmd,
+      if (episode == null) '/media/${item.id}.mpg',
+      if (episode == null && cmd.isNotEmpty && !cmd.startsWith('ffmpeg')) 'ffmpeg $cmd',
+    ];
+    String? portalError;
+    for (final c in candidates.toSet()) {
+      for (final storage in ['0', 'undefined']) {
+        try {
+          final js = await _call({
+            'type': type,
+            'action': 'create_link',
+            'cmd': c,
+            'series': episode == null ? '' : '${episode.number}',
+            'forced_storage': storage,
+            'disable_ad': '0',
+            'download': '0',
+            'force_ch_link_check': '0',
+          });
+          final link = js is Map ? js['cmd']?.toString() : js?.toString();
+          final url = extractStreamUrl(link);
+          if (url != null && url.isNotEmpty) return url;
+          final err = js is Map ? js['error']?.toString() : null;
+          if (err != null && err.isNotEmpty) portalError = err;
+        } on PortalException {
+          // 换下一种写法。
+        }
+      }
     }
     final direct = extractStreamUrl(cmd);
-    if (direct != null && !direct.contains('localhost')) return direct;
-    throw PortalException(PortalErrorKind.unexpectedResponse, 'no vod url');
+    if (direct != null && direct.startsWith('http') && !direct.contains('localhost')) return direct;
+    if (portalError == 'nothing_to_play') {
+      throw PortalException(PortalErrorKind.unexpectedResponse,
+          tr('门户说这部影片没有可以播放的文件（nothing_to_play），可能是服务商那边的片源坏了或下架了。',
+              'The portal says this title has no playable file (nothing_to_play). The provider\'s copy may be missing.'));
+    }
+    throw PortalException(PortalErrorKind.unexpectedResponse,
+        portalError == null ? 'no vod url' : 'portal error: $portalError');
+  }
+
+  static String _maskCmd(String cmd) {
+    final t = cmd.length > 160 ? '${cmd.substring(0, 160)}…' : cmd;
+    return t.replaceAllMapped(
+        RegExp(r'(token|play_token|mac|sn)=[^&\s]+', caseSensitive: false), (m) => '${m[1]}=***');
   }
 
   /// 观看时定时向门户报到，避免被踢下线。失败不影响播放。
