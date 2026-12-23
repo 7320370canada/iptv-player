@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'models.dart';
 import 'stalker_client.dart';
 
 /// Xtream Codes 客户端：服务器地址 + 用户名 + 密码，走 player_api.php。
@@ -57,9 +58,7 @@ class XtreamClient implements PortalClient {
     while (true) {
       attempt++;
       try {
-        res = await _http
-            .get(uri, headers: {'User-Agent': _userAgent})
-            .timeout(const Duration(seconds: 30));
+        res = await _getFollowing(uri);
       } catch (e) {
         log.add('$where 连接失败：$e');
         throw PortalException(PortalErrorKind.unreachable, e.toString());
@@ -87,11 +86,87 @@ class XtreamClient implements PortalClient {
     return body;
   }
 
+  /// 自己一跳一跳地跟着服务器跳转。跳到别的 player_api.php 时，后面的请求和播放地址都改用新地址。
+  Future<http.Response> _getFollowing(Uri uri) async {
+    var current = uri;
+    for (var hop = 0; hop < 6; hop++) {
+      final req = http.Request('GET', current)
+        ..followRedirects = false
+        ..headers['User-Agent'] = _userAgent;
+      final streamed = await _http.send(req).timeout(const Duration(seconds: 30));
+      final location = streamed.headers['location'];
+      if (streamed.statusCode >= 300 && streamed.statusCode < 400 && location != null) {
+        await streamed.stream.drain<void>();
+        current = current.resolve(location);
+        if (current.path.endsWith('player_api.php')) {
+          final moved = parseServer(current.replace(query: '').toString().replaceAll('?', ''));
+          if (moved != null && moved != _base) {
+            _base = moved;
+            log.add('服务器跳转到 ${moved.scheme}://${moved.host}:${moved.port}${moved.path}，后面改用这个地址');
+          }
+        } else {
+          log.add('HTTP ${streamed.statusCode} 跳转到 ${current.scheme}://${current.host}:${current.port}${current.path}');
+        }
+        continue;
+      }
+      return http.Response.fromStream(streamed).timeout(const Duration(seconds: 60));
+    }
+    throw PortalException(PortalErrorKind.unreachable, '跳转次数太多');
+  }
+
+  /// 登录不成功时，打开服务器首页看看有没有跳到别的地址（包括网页里写的跳转）。
+  Future<Uri?> _discoverRedirect(Uri start) async {
+    var current = start;
+    var moved = false;
+    for (var hop = 0; hop < 6; hop++) {
+      http.StreamedResponse res;
+      try {
+        final req = http.Request('GET', current)
+          ..followRedirects = false
+          ..headers.addAll({'User-Agent': _userAgent, 'Accept': '*/*'});
+        res = await _http.send(req).timeout(const Duration(seconds: 15));
+      } catch (e) {
+        log.add('查找跳转时连接 $current 失败：$e');
+        break;
+      }
+      final location = res.headers['location'];
+      if (res.statusCode >= 300 && res.statusCode < 400 && location != null) {
+        await res.stream.drain<void>();
+        current = current.resolve(location);
+        moved = true;
+        log.add('HTTP ${res.statusCode} 跳转到 $current');
+        continue;
+      }
+      final body = utf8.decode(await res.stream.toBytes(), allowMalformed: true);
+      final target = findHtmlRedirect(body);
+      if (target != null) {
+        current = current.resolve(target);
+        moved = true;
+        log.add('网页跳转到 $current');
+        continue;
+      }
+      break;
+    }
+    return moved ? parseServer(current.toString()) : null;
+  }
+
   @override
   Future<PortalAccountInfo> login() async {
     _base = parseServer(serverInput);
     if (_base == null) throw PortalException(PortalErrorKind.badUrl);
-    final js = await _api({});
+    dynamic js;
+    try {
+      js = await _api({});
+    } on PortalException catch (first) {
+      if (first.kind != PortalErrorKind.unreachable && first.kind != PortalErrorKind.unexpectedResponse) {
+        rethrow;
+      }
+      final moved = await _discoverRedirect(_base!);
+      if (moved == null || moved == _base) rethrow;
+      log.add('服务器跳转到 $moved，改用这个地址再试。');
+      _base = moved;
+      js = await _api({});
+    }
     final user = js is Map ? js['user_info'] : null;
     if (user is! Map || user['auth']?.toString() != '1') {
       throw PortalException(PortalErrorKind.badCredentials);
