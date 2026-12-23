@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'vod.dart';
 import 'portal_url.dart';
 import '../l10n.dart';
 
 export 'models.dart';
+export 'vod.dart';
 
 /// 登录失败的原因，界面按这个给出中文提示。
 enum PortalErrorKind {
@@ -68,6 +70,14 @@ abstract class PortalClient {
   Map<String, String> get streamHeaders;
   Future<void> keepAlive();
   void close();
+
+  // ---- 点播 ----
+  /// Xtream 的剧集是单独一栏；Stalker 的剧集混在点播里。
+  bool get hasSeparateSeries;
+  Future<List<VodCategory>> getVodCategories({bool series = false});
+  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1});
+  Future<List<VodSeason>> getSeasons(VodItem series);
+  Future<String> resolveVodUrl(VodItem item, {VodEpisode? episode});
 }
 
 class StalkerClient implements PortalClient {
@@ -244,6 +254,68 @@ class StalkerClient implements PortalClient {
     final direct = extractStreamUrl(channel.cmd);
     if (direct != null && !direct.contains('localhost')) return direct;
     throw PortalException(PortalErrorKind.unexpectedResponse, 'no stream url');
+  }
+
+  @override
+  bool get hasSeparateSeries => false;
+
+  @override
+  Future<List<VodCategory>> getVodCategories({bool series = false}) async {
+    final js = await _call({'type': 'vod', 'action': 'get_categories'});
+    return parseStalkerVodCategories(js);
+  }
+
+  @override
+  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1}) async {
+    final js = await _call({
+      'type': 'vod',
+      'action': 'get_ordered_list',
+      'category': categoryId,
+      'genre': '*',
+      'fav': '0',
+      'sortby': 'added',
+      'p': '$page',
+    });
+    return parseStalkerVodPage(js, portalBase: portalBase, page: page);
+  }
+
+  @override
+  Future<List<VodSeason>> getSeasons(VodItem series) async {
+    final js = await _call({
+      'type': 'vod',
+      'action': 'get_ordered_list',
+      'movie_id': series.id,
+      'season_id': '0',
+      'episode_id': '0',
+      'category': '*',
+      'sortby': 'added',
+      'p': '1',
+    });
+    return parseStalkerSeasons(js);
+  }
+
+  @override
+  Future<String> resolveVodUrl(VodItem item, {VodEpisode? episode}) async {
+    final cmd = episode?.cmd.isNotEmpty == true ? episode!.cmd : item.cmd;
+    try {
+      final js = await _call({
+        'type': 'vod',
+        'action': 'create_link',
+        'cmd': cmd,
+        'series': episode == null ? '' : '${episode.number}',
+        'forced_storage': '0',
+        'disable_ad': '0',
+        'download': '0',
+      });
+      final link = js is Map ? js['cmd']?.toString() : js?.toString();
+      final url = extractStreamUrl(link);
+      if (url != null) return url;
+    } on PortalException {
+      // 换不出来时，试试命令里本来的地址。
+    }
+    final direct = extractStreamUrl(cmd);
+    if (direct != null && !direct.contains('localhost')) return direct;
+    throw PortalException(PortalErrorKind.unexpectedResponse, 'no vod url');
   }
 
   /// 观看时定时向门户报到，避免被踢下线。失败不影响播放。

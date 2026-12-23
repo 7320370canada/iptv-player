@@ -8,6 +8,7 @@ import '../player/live_player.dart';
 import '../player/player_view.dart';
 import '../portal/stalker_client.dart';
 import 'account_screen.dart';
+import 'vod_screen.dart';
 import '../l10n.dart';
 
 const String _all = '__all__';
@@ -143,6 +144,15 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
     ));
   }
 
+  /// 打开点播。进去时先停下直播，回来再接着播。
+  Future<void> _openVod() async {
+    final wasPlaying = _live.current != null;
+    await _live.player.pause();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VodScreen(client: widget.client)));
+    if (mounted && wasPlaying) _live.retry();
+  }
+
   Future<void> _toggleFavorite(Channel c) async {
     setState(() {
       if (!_favorites.remove(c.id)) _favorites.add(c.id);
@@ -273,6 +283,11 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
           title: Text(widget.account.name, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: tr('点播（电影和剧集）', 'Movies & series'),
+              icon: const Icon(Icons.movie_outlined, size: 20),
+              onPressed: _openVod,
+            ),
             IconButton(
               tooltip: tr('账号信息', 'Account info'),
               icon: const Icon(Icons.person_outline, size: 20),

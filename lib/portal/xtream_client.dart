@@ -222,6 +222,40 @@ class XtreamClient implements PortalClient {
   Map<String, String> get streamHeaders => {'User-Agent': _userAgent};
 
   @override
+  bool get hasSeparateSeries => true;
+
+  @override
+  Future<List<VodCategory>> getVodCategories({bool series = false}) async {
+    final js = await _api({'action': series ? 'get_series_categories' : 'get_vod_categories'});
+    return parseXtreamVodCategories(js);
+  }
+
+  @override
+  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1}) async {
+    final js = await _api({
+      'action': series ? 'get_series' : 'get_vod_streams',
+      if (categoryId.isNotEmpty && categoryId != '*') 'category_id': categoryId,
+    });
+    return VodPage(series ? parseXtreamSeries(js) : parseXtreamVodStreams(js));
+  }
+
+  @override
+  Future<List<VodSeason>> getSeasons(VodItem series) async {
+    final js = await _api({'action': 'get_series_info', 'series_id': series.id});
+    return parseXtreamSeriesInfo(js);
+  }
+
+  @override
+  Future<String> resolveVodUrl(VodItem item, {VodEpisode? episode}) async {
+    final base = _base;
+    if (base == null) throw PortalException(PortalErrorKind.unexpectedResponse, 'not logged in');
+    final u = Uri.encodeComponent(username);
+    final p = Uri.encodeComponent(password);
+    if (episode != null) return base.resolve('series/$u/$p/${episode.id}.${episode.ext}').toString();
+    return base.resolve('movie/$u/$p/${item.id}.${item.ext}').toString();
+  }
+
+  @override
   Future<void> keepAlive() async {}
 
   @override
