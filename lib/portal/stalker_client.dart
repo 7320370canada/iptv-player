@@ -75,7 +75,8 @@ abstract class PortalClient {
   /// Xtream 的剧集是单独一栏；Stalker 的剧集混在点播里。
   bool get hasSeparateSeries;
   Future<List<VodCategory>> getVodCategories({bool series = false});
-  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1});
+  /// mixed：不按电影/剧筛，整个分类都给（筛完是空的分类用）。
+  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1, bool mixed = false});
   Future<List<VodSeason>> getSeasons(VodItem series);
 
   /// 这一季的集。新版 Stalker 门户选到这一季时才读；其他情况直接返回 season.episodes。
@@ -284,7 +285,7 @@ class StalkerClient implements PortalClient {
   }
 
   @override
-  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1}) async {
+  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1, bool mixed = false}) async {
     final type = series ? await _seriesModule() : 'vod';
     final js = await _call({
       'type': type,
@@ -303,6 +304,7 @@ class StalkerClient implements PortalClient {
           VodItem(id: i.id, name: i.name, poster: i.poster, cmd: i.cmd, year: i.year, rating: i.rating, plot: i.plot, isSeries: true),
       ], hasMore: result.hasMore);
     }
+    if (mixed) return result;
     // 剧集混在点播里时：电影栏只放电影，剧集栏只放剧。
     return VodPage(result.items.where((i) => i.isSeries == series).toList(), hasMore: result.hasMore);
   }

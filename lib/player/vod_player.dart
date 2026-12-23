@@ -28,6 +28,7 @@ class VodPlayerScreen extends StatefulWidget {
 class _VodPlayerScreenState extends State<VodPlayerScreen> {
   final Player _player = Player(configuration: const PlayerConfiguration(logLevel: MPVLogLevel.warn));
   String? _url;
+  Duration? _errorAt;
   bool _probed = false;
   int _logLines = 0;
   bool _started = false;
@@ -73,6 +74,7 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
     _subs.add(_player.stream.error.listen((e) {
       _note('播放器报错：${maskStreamUrl(e)}');
       _probe();
+      _errorAt = _player.state.position;
       if (mounted) setState(() => _error = tr('播放出错：$e', 'Playback error: $e'));
     }));
     _subs.add(_player.stream.log.listen((l) {
@@ -82,6 +84,17 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
       if (l.text.contains('_setProperty(osc')) return; // 播放器自带的无害提示
       _logLines++;
       _note('播放器日志 [${l.prefix}/$level]：${maskStreamUrl(l.text.trim())}');
+    }));
+    // 报错后视频又正常往前播了（有的错只是某个音轨/字幕打不开），提示自己消失。
+    _subs.add(_player.stream.position.listen((p) {
+      final at = _errorAt;
+      if (_error != null && at != null && p > at + const Duration(seconds: 3) && mounted) {
+        _note('报错后继续正常播放');
+        setState(() {
+          _error = null;
+          _errorAt = null;
+        });
+      }
     }));
     _subs.add(_player.stream.buffering.listen((b) {
       if (!b && _loading && mounted) setState(() => _loading = false);
@@ -240,12 +253,20 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
-                    autofocus: isTvApp,
-                    onPressed: _sendReport,
-                    icon: const Icon(Icons.send, size: 18),
-                    label: Text(tr('发送诊断报告', 'Send report')),
-                  ),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    FilledButton.icon(
+                      autofocus: isTvApp,
+                      onPressed: _sendReport,
+                      icon: const Icon(Icons.send, size: 18),
+                      label: Text(tr('发送诊断报告', 'Send report')),
+                    ),
+                    const SizedBox(width: 12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                      onPressed: () => setState(() => _error = null),
+                      child: Text(tr('关闭', 'Close')),
+                    ),
+                  ]),
                 ]),
               ),
             ),

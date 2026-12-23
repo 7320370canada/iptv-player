@@ -33,6 +33,7 @@ class _VodScreenState extends State<VodScreen> {
   String? _itemError;
   int _req = 0;
   int _emptyPages = 0;
+  bool _mixed = false;
   final _search = TextEditingController();
 
   @override
@@ -75,6 +76,7 @@ class _VodScreenState extends State<VodScreen> {
       _itemError = null;
       _search.clear();
       _emptyPages = 0;
+      _mixed = false;
     });
     _more();
   }
@@ -85,7 +87,7 @@ class _VodScreenState extends State<VodScreen> {
     final req = ++_req;
     setState(() => _loadingItems = true);
     try {
-      final page = await widget.client.getVodItems(cat, series: _series, page: _page + 1);
+      final page = await widget.client.getVodItems(cat, series: _series, page: _page + 1, mixed: _mixed);
       if (!mounted || req != _req) return;
       final seen = _items.map((e) => e.id).toSet();
       setState(() {
@@ -95,7 +97,16 @@ class _VodScreenState extends State<VodScreen> {
         _loadingItems = false;
       });
       // 剧集混在点播里时，有的页筛完是空的，接着往后翻，最多连翻 10 页。
-      if (page.items.isEmpty && _hasMore) {
+      if (page.items.isEmpty && _items.isEmpty && (!_hasMore || _emptyPages >= 4) && !_mixed) {
+        // 筛完整个分类都是空的：这个门户把电影和剧混在一起，干脆整个分类都显示。
+        setState(() {
+          _mixed = true;
+          _page = 0;
+          _hasMore = true;
+          _emptyPages = 0;
+        });
+        _more();
+      } else if (page.items.isEmpty && _hasMore) {
         _emptyPages++;
         if (_emptyPages < 10) {
           _more();

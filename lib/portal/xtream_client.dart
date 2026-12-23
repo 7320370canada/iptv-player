@@ -231,7 +231,7 @@ class XtreamClient implements PortalClient {
   }
 
   @override
-  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1}) async {
+  Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1, bool mixed = false}) async {
     final js = await _api({
       'action': series ? 'get_series' : 'get_vod_streams',
       if (categoryId.isNotEmpty && categoryId != '*') 'category_id': categoryId,
