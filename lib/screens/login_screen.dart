@@ -231,6 +231,22 @@ class _LoginScreenState extends State<LoginScreen> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       );
 
+  /// 电视遥控器在输入框里按上下键时，跳到上一个或下一个输入框/按钮。
+  KeyEventResult _leaveTextField(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus?.context?.widget is! EditableText) return KeyEventResult.ignored;
+    if (e.logicalKey == LogicalKeyboardKey.arrowDown) {
+      focus!.focusInDirection(TraversalDirection.down);
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.arrowUp) {
+      focus!.focusInDirection(TraversalDirection.up);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -376,7 +392,11 @@ class _LoginScreenState extends State<LoginScreen> {
     ]);
 
     return Scaffold(
-      body: SafeArea(
+      body: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _leaveTextField,
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -386,6 +406,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ]),
         ),
       ),
+      )
     );
   }
 

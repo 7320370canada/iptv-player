@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../accounts/account_store.dart';
 import '../player/live_player.dart';
@@ -46,6 +49,10 @@ class _HomeScreenState extends State<HomeScreen> {
   List<EpgItem> _epg = [];
   bool _epgLoading = false;
   int _epgRequest = 0;
+
+  // 遥控器数字键换台：按下的数字先攒着，1.5 秒没再按就跳到这个频道号。
+  String _digits = '';
+  Timer? _digitTimer;
 
   static const _panel = Color(0xFF151A21);
   static const _muted = Color(0xFF9AA4B2);
@@ -144,8 +151,86 @@ class _HomeScreenState extends State<HomeScreen> {
     await widget.store.setFavorites(widget.account, _favorites);
   }
 
+  void _backToGroups() => setState(() {
+        _showGroups = true;
+        _searching = false;
+        _search.clear();
+      });
+
+  void _stepChannel(int delta) {
+    final list = _visible;
+    if (list.isEmpty) return;
+    final i = list.indexWhere((c) => c.id == _live.current?.id);
+    _select(list[((i < 0 ? 0 : i) + delta + list.length) % list.length]);
+  }
+
+  static const _digitKeys = {
+    LogicalKeyboardKey.digit0: '0', LogicalKeyboardKey.digit1: '1', LogicalKeyboardKey.digit2: '2',
+    LogicalKeyboardKey.digit3: '3', LogicalKeyboardKey.digit4: '4', LogicalKeyboardKey.digit5: '5',
+    LogicalKeyboardKey.digit6: '6', LogicalKeyboardKey.digit7: '7', LogicalKeyboardKey.digit8: '8',
+    LogicalKeyboardKey.digit9: '9', LogicalKeyboardKey.numpad0: '0', LogicalKeyboardKey.numpad1: '1',
+    LogicalKeyboardKey.numpad2: '2', LogicalKeyboardKey.numpad3: '3', LogicalKeyboardKey.numpad4: '4',
+    LogicalKeyboardKey.numpad5: '5', LogicalKeyboardKey.numpad6: '6', LogicalKeyboardKey.numpad7: '7',
+    LogicalKeyboardKey.numpad8: '8', LogicalKeyboardKey.numpad9: '9',
+  };
+
+  /// 遥控器上的数字键和频道加减键。焦点在搜索框里时不会走到这里。
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final d = _digitKeys[e.logicalKey];
+    if (d != null && _channels.isNotEmpty) {
+      _digitTimer?.cancel();
+      setState(() => _digits = (_digits + d).length > 5 ? d : _digits + d);
+      _digitTimer = Timer(const Duration(milliseconds: 1500), () {
+        final n = int.tryParse(_digits);
+        setState(() => _digits = '');
+        if (n == null) return;
+        final match = _channels.where((c) => c.number == n);
+        if (match.isNotEmpty) _select(match.first);
+      });
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.channelUp) {
+      _stepChannel(-1);
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.channelDown) {
+      _stepChannel(1);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      // 在频道列表里按返回键，先回到分组列表。
+      canPop: _showGroups || _loading || _error != null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _backToGroups();
+      },
+      child: Focus(
+        onKeyEvent: _onKey,
+        child: Stack(children: [
+          _scaffold(),
+          if (_digits.isNotEmpty)
+            Positioned(
+              top: 16,
+              right: 24,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(10)),
+                child: Text(_digits,
+                    style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white,
+                        decoration: TextDecoration.none)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _scaffold() {
     return Scaffold(
       body: SafeArea(
         child: _loading
@@ -205,8 +290,9 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (context, i) {
               final g = groups[i];
               final selected = g.key == _group;
-              return ListTile(
+              final tile = ListTile(
                 dense: true,
+                autofocus: selected,
                 selected: selected,
                 selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                 title: Text(g.value, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -216,6 +302,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   _group = g.key;
                   _showGroups = false;
                 }),
+              );
+              return Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: (node, e) {
+                  // 遥控器右键打开这个分组。
+                  if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.arrowRight) {
+                    setState(() {
+                      _group = g.key;
+                      _showGroups = false;
+                    });
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: tile,
               );
             },
           ),
@@ -237,11 +339,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
         child: Row(children: [
           FilledButton.tonalIcon(
-            onPressed: () => setState(() {
-              _showGroups = true;
-              _searching = false;
-              _search.clear();
-            }),
+            onPressed: _backToGroups,
             icon: const Icon(Icons.chevron_left, size: 18),
             label: Text(tr('分组', 'Groups')),
           ),
@@ -289,8 +387,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     final c = list[i];
                     final playing = _live.current?.id == c.id;
                     final fav = _favorites.contains(c.id);
-                    return ListTile(
+                    final focusHere = playing || (i == 0 && list.every((x) => x.id != _live.current?.id));
+                    return Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      onKeyEvent: (node, e) {
+                        // 遥控器左键回到分组列表。
+                        if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.arrowLeft && !_searching) {
+                          _backToGroups();
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: ListTile(
                       dense: true,
+                      autofocus: focusHere && !_searching,
+                      onLongPress: () => _toggleFavorite(c),
                       selected: playing,
                       selectedTileColor:
                           Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
@@ -312,7 +424,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             size: 20, color: fav ? const Color(0xFFF59E0B) : null),
                         onPressed: () => _toggleFavorite(c),
                       ),
-                    );
+                    ));
                   },
                 ),
               ),
@@ -411,6 +523,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _digitTimer?.cancel();
     _search.dispose();
     _live.dispose();
     widget.client.close();

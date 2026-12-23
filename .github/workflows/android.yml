@@ -37,6 +37,11 @@ jobs:
           grep -q 'usesCleartextTraffic' "$MANIFEST" || \
             sed -i 's#<application#<application android:usesCleartextTraffic="true"#' "$MANIFEST"
           sed -i 's#android:label="iptv_player"#android:label="IPTV 播放器"#' "$MANIFEST"
+          # 电视盒子：桌面能显示（LEANBACK_LAUNCHER），不要求触摸屏，用图标当横幅。
+          grep -q 'android.software.leanback' "$MANIFEST" || \
+            sed -i 's#<application#<uses-feature android:name="android.software.leanback" android:required="false"/>\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>\n    <application android:banner="@mipmap/ic_launcher"#' "$MANIFEST"
+          grep -q 'LEANBACK_LAUNCHER' "$MANIFEST" || \
+            sed -i 's#<category android:name="android.intent.category.LAUNCHER"/>#<category android:name="android.intent.category.LAUNCHER"/>\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>#' "$MANIFEST"
           cat "$MANIFEST"
 
       - name: Use the private signing key

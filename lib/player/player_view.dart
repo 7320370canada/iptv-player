@@ -96,7 +96,10 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: GestureDetector(
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _show,
         onVerticalDragEnd: (d) {
@@ -111,7 +114,7 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
               listenable: widget.live,
               builder: (context, _) {
                 final c = widget.live.current;
-                return Container(
+                return ExcludeFocus(child: Container(
                   color: Colors.black26,
                   child: Column(children: [
                     Row(children: [
@@ -149,12 +152,36 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
                     ]),
                     const Spacer(),
                   ]),
-                );
+                ));
               },
             ),
         ]),
       ),
+      ),
     );
+  }
+
+  /// 遥控器：上下键和频道加减换台，确认键和左右键显示频道信息，返回键退出全屏。
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.channelUp) {
+      _switch(-1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.channelDown) {
+      _switch(1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.select ||
+        k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.arrowLeft ||
+        k == LogicalKeyboardKey.arrowRight ||
+        k == LogicalKeyboardKey.info) {
+      _show();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
