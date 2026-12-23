@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:ota_update/ota_update.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n.dart';
 
@@ -61,10 +62,75 @@ Future<void> checkForUpdate(BuildContext context) async {
         ],
       ),
     );
-    if (update == true) {
-      await launchUrl(Uri.parse(_downloadUrl), mode: LaunchMode.externalApplication);
+    if (update == true && context.mounted) {
+      await _downloadAndInstall(context);
     }
   } catch (_) {
     say('检查更新失败，请检查网络后再试', 'Couldn\'t check for updates. Check your connection and try again.');
+  }
+}
+
+/// App 自己下载新版安装包，下载完直接弹出安卓的安装界面（电视盒子常常没有浏览器）。
+Future<void> _downloadAndInstall(BuildContext context) async {
+  final progress = ValueNotifier<String>(tr('正在下载新版…', 'Downloading the update…'));
+  var dialogOpen = true;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      content: Row(children: [
+        const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+        const SizedBox(width: 16),
+        Expanded(child: ValueListenableBuilder<String>(valueListenable: progress, builder: (_, v, __) => Text(v))),
+      ]),
+    ),
+  ).then((_) => dialogOpen = false);
+
+  void closeDialog() {
+    if (dialogOpen && context.mounted) {
+      dialogOpen = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+
+  Future<void> fallback(String why) async {
+    closeDialog();
+    // 自己下载失败时再试试交给浏览器。
+    try {
+      final ok = await launchUrl(Uri.parse(_downloadUrl), mode: LaunchMode.externalApplication);
+      if (ok) return;
+    } catch (_) {}
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('下载新版失败：$why', 'Couldn\'t download the update: $why'))));
+    }
+  }
+
+  try {
+    await for (final e in OtaUpdate().execute(_downloadUrl, destinationFilename: apkName)) {
+      switch (e.status) {
+        case OtaStatus.DOWNLOADING:
+          progress.value = tr('正在下载新版… ${e.value ?? ''}%', 'Downloading the update… ${e.value ?? ''}%');
+          break;
+        case OtaStatus.INSTALLING:
+          closeDialog();
+          return;
+        case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
+          closeDialog();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(tr('需要允许这个 App 安装应用：在系统设置里打开"安装未知应用"后再点一次检查更新',
+                    'Allow this app to install apps (Install unknown apps in system settings), then check again.'))));
+          }
+          return;
+        default:
+          if (e.status.toString().contains('ERROR')) {
+            await fallback('${e.status.name} ${e.value ?? ''}'.trim());
+            return;
+          }
+      }
+    }
+  } catch (err) {
+    await fallback(err.toString());
   }
 }

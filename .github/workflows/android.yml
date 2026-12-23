@@ -37,6 +37,9 @@ jobs:
           grep -q 'usesCleartextTraffic' "$MANIFEST" || \
             sed -i 's#<application#<application android:usesCleartextTraffic="true"#' "$MANIFEST"
           sed -i 's#android:label="iptv_player"#android:label="IPTV 播放器"#' "$MANIFEST"
+          # 检查更新后由 App 自己下载并弹出安装界面。
+          grep -q 'REQUEST_INSTALL_PACKAGES' "$MANIFEST" || \
+            sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application#' "$MANIFEST"
           cat "$MANIFEST"
 
       - name: Use the private signing key
