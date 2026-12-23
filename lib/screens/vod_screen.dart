@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../diag/stream_diag.dart';
 
 import '../app_config.dart';
 import '../l10n.dart';
@@ -132,6 +136,18 @@ class _VodScreenState extends State<VodScreen> {
     return _items.where((i) => i.name.toLowerCase().contains(q)).toList();
   }
 
+  Future<void> _sendReport() async {
+    final cat = _cats.where((c) => c.id == _cat).map((c) => c.title).firstOrNull ?? _cat ?? '';
+    final text = await playbackReport(
+        '${_series ? '剧集' : '电影'}分类「$cat」没有内容${_mixed ? '（已改为显示整个分类）' : ''}', widget.client.log);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('报告已复制，邮件里没有内容时长按粘贴即可', 'Report copied. If the email is empty, long-press and paste.'))));
+    }
+    await Share.share(text, subject: 'IPTV 诊断报告');
+  }
+
   void _open(VodItem item) {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => item.isSeries
@@ -227,8 +243,16 @@ class _VodScreenState extends State<VodScreen> {
             ? Center(
                 child: _loadingItems
                     ? const CircularProgressIndicator()
-                    : Text(_itemError ?? tr('这个分类里没有内容', 'Nothing in this category'),
-                        style: const TextStyle(color: _muted)),
+                    : Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(_itemError ?? tr('这个分类里没有内容', 'Nothing in this category'),
+                            textAlign: TextAlign.center, style: const TextStyle(color: _muted)),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _sendReport,
+                          icon: const Icon(Icons.send, size: 18),
+                          label: Text(tr('发送诊断报告', 'Send report')),
+                        ),
+                      ]),
               )
             : NotificationListener<ScrollNotification>(
                 onNotification: (n) {
