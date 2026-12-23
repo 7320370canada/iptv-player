@@ -76,6 +76,14 @@ class _TvTextFieldState extends State<TvTextField> {
         _stopEditing();
         return KeyEventResult.handled;
       }
+      // 输入中键盘被返回键收起了，再按 OK 重新弹出键盘。
+      if (k == LogicalKeyboardKey.select ||
+          k == LogicalKeyboardKey.enter ||
+          k == LogicalKeyboardKey.numpadEnter ||
+          k == LogicalKeyboardKey.gameButtonA) {
+        SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+        return KeyEventResult.handled;
+      }
       // 键盘收起后按上下键：直接退出输入并换框（键盘还在时上下键由键盘自己处理，到不了这里）。
       if (k != LogicalKeyboardKey.arrowUp && k != LogicalKeyboardKey.arrowDown) {
         return KeyEventResult.ignored;

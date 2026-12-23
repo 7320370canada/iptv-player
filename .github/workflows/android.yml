@@ -62,7 +62,8 @@ jobs:
 
       - name: Build phone APK
         run: |
-          flutter build apk --release --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }}
+          # Maven 偶尔回 429（请求太多），失败就等一会儿重试。
+          for i in 1 2 3; do flutter build apk --release --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }} && break; [ $i = 3 ] && exit 1; sleep 60; done
           cp build/app/outputs/flutter-apk/app-release.apk iptv-player.apk
           bash .github/sign-apk.sh iptv-player.apk
 
@@ -81,7 +82,8 @@ jobs:
           done
           grep -rn "applicationId" android/app/build.gradle* || true
           cat "$MANIFEST"
-          flutter build apk --release --dart-define=IPTV_TV=true --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }}
+          # Maven 偶尔回 429（请求太多），失败就等一会儿重试。
+          for i in 1 2 3; do flutter build apk --release --dart-define=IPTV_TV=true --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }} && break; [ $i = 3 ] && exit 1; sleep 60; done
           cp build/app/outputs/flutter-apk/app-release.apk iptv-player-tv.apk
           bash .github/sign-apk.sh iptv-player-tv.apk
 
