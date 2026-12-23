@@ -29,6 +29,19 @@ jobs:
           flutter create --platforms=android --org com.iptvplayer --project-name iptv_player .
           rm -f test/widget_test.dart
 
+      - name: Enable core library desugaring (needed by ota_update)
+        run: |
+          F=android/app/build.gradle.kts
+          if [ -f "$F" ]; then
+            sed -i 's#compileOptions {#compileOptions {\n        isCoreLibraryDesugaringEnabled = true#' "$F"
+            printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$F"
+          else
+            F=android/app/build.gradle
+            sed -i 's#compileOptions {#compileOptions {\n        coreLibraryDesugaringEnabled true#' "$F"
+            printf '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n' >> "$F"
+          fi
+          grep -n "esugar" "$F"
+
       - name: Allow internet and http portals
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
