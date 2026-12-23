@@ -235,20 +235,38 @@ class _LoginScreenState extends State<LoginScreen> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       );
 
-  /// 电视遥控器在输入框里按上下键时，跳到上一个或下一个输入框/按钮。
+  /// 电视遥控器在输入框里按方向键时，跳到上一个、下一个或旁边的输入框/按钮。
+  /// 左右键只在光标已经到头时才跳走，其余时候照常移动光标。
   KeyEventResult _leaveTextField(FocusNode node, KeyEvent e) {
-    if (!isTvApp || e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!isTvApp || (e is! KeyDownEvent && e is! KeyRepeatEvent)) return KeyEventResult.ignored;
     final focus = FocusManager.instance.primaryFocus;
-    if (focus?.context?.widget is! EditableText) return KeyEventResult.ignored;
-    if (e.logicalKey == LogicalKeyboardKey.arrowDown) {
-      focus!.focusInDirection(TraversalDirection.down);
-      return KeyEventResult.handled;
+    final ctx = focus?.context;
+    if (focus == null || ctx == null) return KeyEventResult.ignored;
+    final editable = ctx.findAncestorStateOfType<EditableTextState>();
+    if (editable == null) return KeyEventResult.ignored;
+    final value = editable.textEditingValue;
+    final sel = value.selection;
+    TraversalDirection? dir;
+    if (e.logicalKey == LogicalKeyboardKey.arrowDown) dir = TraversalDirection.down;
+    if (e.logicalKey == LogicalKeyboardKey.arrowUp) dir = TraversalDirection.up;
+    if (e.logicalKey == LogicalKeyboardKey.arrowRight &&
+        (!sel.isValid || (sel.isCollapsed && sel.baseOffset >= value.text.length))) {
+      dir = TraversalDirection.right;
     }
-    if (e.logicalKey == LogicalKeyboardKey.arrowUp) {
-      focus!.focusInDirection(TraversalDirection.up);
-      return KeyEventResult.handled;
+    if (e.logicalKey == LogicalKeyboardKey.arrowLeft &&
+        (!sel.isValid || (sel.isCollapsed && sel.baseOffset <= 0))) {
+      dir = TraversalDirection.left;
     }
-    return KeyEventResult.ignored;
+    if (dir == null) return KeyEventResult.ignored;
+    if (!focus.focusInDirection(dir)) {
+      // 这个方向没有东西时，上下键按顺序跳到前一个/后一个。
+      if (dir == TraversalDirection.down || dir == TraversalDirection.right) {
+        focus.nextFocus();
+      } else {
+        focus.previousFocus();
+      }
+    }
+    return KeyEventResult.handled;
   }
 
   @override
