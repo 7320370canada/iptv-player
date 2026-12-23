@@ -7,6 +7,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../portal/stalker_client.dart';
 import 'live_player.dart';
 import '../l10n.dart';
+import '../app_config.dart';
 
 /// 播放画面：主界面的小窗口和全屏页都用它。
 class PlayerView extends StatelessWidget {
@@ -114,7 +115,7 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
               listenable: widget.live,
               builder: (context, _) {
                 final c = widget.live.current;
-                return ExcludeFocus(child: Container(
+                return ExcludeFocus(excluding: isTvApp, child: Container(
                   color: Colors.black26,
                   child: Column(children: [
                     Row(children: [
@@ -163,7 +164,7 @@ class _FullscreenPlayerState extends State<FullscreenPlayer> {
 
   /// 遥控器：上下键和频道加减换台，确认键和左右键显示频道信息，返回键退出全屏。
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!isTvApp || e is! KeyDownEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.channelUp) {
       _switch(-1);

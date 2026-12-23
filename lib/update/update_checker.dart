@@ -45,7 +45,7 @@ Future<void> checkForUpdate(BuildContext context) async {
             'Tap "Update now" to download it, then open the file to install.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('以后再说', 'Later'))),
-          FilledButton(autofocus: true, onPressed: () => Navigator.pop(ctx, true), child: Text(tr('立即更新', 'Update now'))),
+          FilledButton(autofocus: isTvApp, onPressed: () => Navigator.pop(ctx, true), child: Text(tr('立即更新', 'Update now'))),
         ],
       ),
     );

@@ -8,6 +8,8 @@ import '../portal/stalker_client.dart';
 import '../portal/xtream_client.dart';
 import '../update/update_checker.dart';
 import 'home_screen.dart';
+import 'tv_home_screen.dart';
+import '../app_config.dart';
 import '../l10n.dart';
 import '../diag/stream_diag.dart';
 
@@ -169,7 +171,9 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = false);
     // HomeScreen 用完会关闭 client。
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => HomeScreen(client: client, account: account, info: info, store: _store),
+      builder: (_) => isTvApp
+          ? TvHomeScreen(client: client, account: account, info: info, store: _store)
+          : HomeScreen(client: client, account: account, info: info, store: _store),
     ));
     // 从主界面点“切换账号”回到这里：信息保持填好，可以改了再登录。
     final saved = await _store.load();
@@ -233,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// 电视遥控器在输入框里按上下键时，跳到上一个或下一个输入框/按钮。
   KeyEventResult _leaveTextField(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!isTvApp || e is! KeyDownEvent) return KeyEventResult.ignored;
     final focus = FocusManager.instance.primaryFocus;
     if (focus?.context?.widget is! EditableText) return KeyEventResult.ignored;
     if (e.logicalKey == LogicalKeyboardKey.arrowDown) {

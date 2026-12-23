@@ -31,7 +31,7 @@ class IptvPlayerApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
         scaffoldBackgroundColor: const Color(0xFF0E1116),
         // 电视上用遥控器时，选中的那一项要看得清楚。
-        focusColor: accent.withValues(alpha: 0.38),
+        focusColor: isTvApp ? accent.withValues(alpha: 0.38) : null,
       ),
       home: const LoginScreen(),
     );
