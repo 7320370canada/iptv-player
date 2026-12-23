@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../accounts/account_store.dart';
@@ -10,6 +9,7 @@ import '../portal/xtream_client.dart';
 import '../update/update_checker.dart';
 import 'home_screen.dart';
 import '../l10n.dart';
+import '../diag/stream_diag.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.store});
@@ -178,17 +178,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<String> _buildReport(
       String portal, String mac, String user, PortalException e, List<String> log) async {
-    var version = '未知';
-    try {
-      final info = await PackageInfo.fromPlatform();
-      version = '${info.version} (${info.buildNumber})';
-    } catch (_) {}
+    final device = await deviceLines();
+    final network = await networkLines(portal);
     // MAC 只留前后几位，中间打码。
     final masked = mac.length == 17 ? '${mac.substring(0, 9)}**:**:${mac.substring(15)}' : '***';
     return [
       'IPTV 诊断报告',
       '时间：${DateTime.now().toIso8601String()}',
-      'App 版本：$version',
+      ...device,
       '门户地址：$portal',
       if (mac.isNotEmpty) ...[
         '登录方式：MAC',
@@ -199,6 +196,9 @@ class _LoginScreenState extends State<LoginScreen> {
         '用户名：${user.length > 2 ? '${user.substring(0, 2)}***' : '***'}（密码不记录）',
       ],
       '结果：${e.kind.name}',
+      '',
+      '网络检查：',
+      ...network.map((l) => '- $l'),
       '',
       '请求记录：',
       ...log.map((l) => '- $l'),

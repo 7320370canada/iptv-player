@@ -17,6 +17,7 @@ dependencies:
   share_plus: ^10.0.0
   media_kit_video: ^1.2.5
   media_kit_libs_video: ^1.0.5
+  device_info_plus: ">=10.0.0 <14.0.0"
 
 dev_dependencies:
   flutter_test:

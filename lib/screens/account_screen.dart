@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
 import '../l10n.dart';
+import '../diag/stream_diag.dart';
 
 /// 账号信息：门户、MAC。
 class AccountScreen extends StatelessWidget {
@@ -16,19 +17,20 @@ class AccountScreen extends StatelessWidget {
   /// 这次登录以来和服务器的请求记录，用来发诊断报告。
   final List<String> log;
 
-  String _report() => [
+  Future<String> _report() async => [
         'IPTV 诊断报告',
         '时间：${DateTime.now().toIso8601String()}',
+        ...await deviceLines(),
         '结果：登录成功',
         '登录方式：${account.isXtream ? 'Xtream Codes' : 'MAC'}',
         '门户地址：${account.portal}',
         '',
-        '请求记录：',
+        '请求记录（含播放记录）：',
         ...log.map((l) => '- $l'),
       ].join('\n');
 
   Future<void> _send(BuildContext context) async {
-    final text = _report();
+    final text = await _report();
     await Clipboard.setData(ClipboardData(text: text));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
