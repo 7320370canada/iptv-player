@@ -132,21 +132,45 @@ Future<void> _downloadAndInstall(BuildContext context) async {
         }
       }
       await sink.close();
+      // 下载不完整（比如新版还在发布中）时不要拿去安装。
+      if (total > 0 && got < total) {
+        await fallback(tr('下载不完整（$got / $total），请稍后再试', 'incomplete download ($got / $total), try again later'));
+        return;
+      }
     } finally {
       client.close();
     }
     closeDialog();
-    // 用安卓标准方式打开安装包，弹出安装界面。第一次会先问要不要允许安装未知应用。
-    final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
-    if (result.type != ResultType.done && context.mounted) {
-      if (result.type == ResultType.permissionDenied) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tr('需要允许这个 App 安装应用：在系统设置里打开"安装未知应用"后再点一次检查更新',
-                'Allow this app to install apps (Install unknown apps in system settings), then check again.'))));
-      } else {
-        await fallback(result.message);
-      }
-    }
+    if (!context.mounted) return;
+    // 下载完先弹一个对话框，点“安装”才打开安装界面；没弹出来可以再点一次。
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        String? note;
+        return StatefulBuilder(builder: (ctx, setInner) {
+          Future<void> install() async {
+            final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
+            if (result.type == ResultType.done) {
+              setInner(() => note = tr('如果安装界面没有出现，再点一次"安装"。', 'If the installer didn\'t appear, tap Install again.'));
+            } else if (result.type == ResultType.permissionDenied) {
+              setInner(() => note = tr('需要允许这个 App 安装应用：在系统设置里打开"安装未知应用"，回来再点"安装"。',
+                  'Allow this app to install apps (Install unknown apps in system settings), then tap Install again.'));
+            } else {
+              setInner(() => note = tr('打不开安装包：${result.message}', 'Couldn\'t open the installer: ${result.message}'));
+            }
+          }
+
+          return AlertDialog(
+            title: Text(tr('新版已下载好', 'Update downloaded')),
+            content: Text(note ?? tr('点"安装"打开安装界面。', 'Tap Install to open the installer.')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('以后再说', 'Later'))),
+              FilledButton(autofocus: true, onPressed: install, child: Text(tr('安装', 'Install'))),
+            ],
+          );
+        });
+      },
+    );
   } catch (err) {
     await fallback(err.toString());
   }
