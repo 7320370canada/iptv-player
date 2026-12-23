@@ -32,6 +32,16 @@ class LivePlayer extends ChangeNotifier {
       if (done) _scheduleRetry();
     }));
     _subs.add(player.stream.buffering.listen((b) {
+      // 开播以后的卡顿也记下来。
+      if (_okLogged) {
+        if (b) {
+          _stallStart = DateTime.now();
+        } else if (_stallStart != null) {
+          final secs = DateTime.now().difference(_stallStart!).inMilliseconds / 1000;
+          if (secs >= 1) _note('卡顿缓冲，等了 ${secs.toStringAsFixed(1)} 秒');
+          _stallStart = null;
+        }
+      }
       if (!b && loading) {
         loading = false;
         if (!_okLogged) {
@@ -62,6 +72,7 @@ class LivePlayer extends ChangeNotifier {
   static const _maxRetries = 5;
   int _logLines = 0;
   bool _okLogged = false;
+  DateTime? _stallStart;
   bool _probed = false;
   String? _url;
   DateTime _startedAt = DateTime.now();

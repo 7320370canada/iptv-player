@@ -29,6 +29,10 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
   final Player _player = Player(configuration: const PlayerConfiguration(logLevel: MPVLogLevel.warn));
   String? _url;
   Duration? _errorAt;
+  DateTime? _stallStart;
+  Timer? _stallTimer;
+  int _stalls = 0;
+  bool _stallHint = false;
   bool _probed = false;
   int _logLines = 0;
   bool _started = false;
@@ -97,6 +101,24 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
       }
     }));
     _subs.add(_player.stream.buffering.listen((b) {
+      // 开播以后的每次卡顿都记下来：在哪个位置、卡了多久、当时缓冲了多少。
+      if (_started) {
+        if (b) {
+          _stallStart = DateTime.now();
+          _stallTimer?.cancel();
+          _stallTimer = Timer(const Duration(seconds: 6), () {
+            if (mounted && _player.state.buffering) setState(() => _stallHint = true);
+          });
+        } else if (_stallStart != null) {
+          _stalls++;
+          final secs = DateTime.now().difference(_stallStart!).inMilliseconds / 1000;
+          _note('卡顿缓冲第 $_stalls 次：在 ${_fmt(_player.state.position)}，等了 ${secs.toStringAsFixed(1)} 秒，'
+              '已缓冲到 ${_fmt(_player.state.buffer)}');
+          _stallStart = null;
+          _stallTimer?.cancel();
+          if (_stallHint && mounted) setState(() => _stallHint = false);
+        }
+      }
       if (!b && _loading && mounted) setState(() => _loading = false);
       if (!b && !_started && _player.state.duration > Duration.zero) {
         _started = true;
@@ -182,6 +204,11 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
       _showOverlay();
       return KeyEventResult.handled;
     }
+    // 菜单键：随时发送诊断报告（卡顿时没有出错提示也能发）。
+    if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.f1) {
+      _sendReport();
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 
@@ -222,8 +249,8 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
             ]),
             const SizedBox(height: 8),
             Text(
-                tr('OK 暂停/继续 · 左右键 10 秒 · 上下键 1 分钟 · 返回键退出',
-                    'OK pause/play · Left/Right 10 s · Up/Down 1 min · Back to exit'),
+                tr('OK 暂停/继续 · 左右键 10 秒 · 上下键 1 分钟 · 菜单键发送诊断报告 · 返回键退出',
+                    'OK pause/play · Left/Right 10 s · Up/Down 1 min · Menu: send report · Back to exit'),
                 style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         );
@@ -273,6 +300,43 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
           if (isTvApp && _overlay) _tvOverlay(),
           if (!isTvApp)
             Positioned(
+              right: 4,
+              top: 4,
+              child: SafeArea(
+                child: IconButton(
+                  color: Colors.white,
+                  icon: const Icon(Icons.bug_report_outlined),
+                  tooltip: tr('发送诊断报告', 'Send report'),
+                  onPressed: _sendReport,
+                ),
+              ),
+            ),
+          if (_stallHint && _error == null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 24,
+              child: Center(
+                child: Material(
+                  color: Colors.black87,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: isTvApp ? null : _sendReport,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      child: Text(
+                          isTvApp
+                              ? tr('一直在缓冲？按菜单键发送诊断报告', 'Still buffering? Press Menu to send a report')
+                              : tr('一直在缓冲？点这里发送诊断报告', 'Still buffering? Tap here to send a report'),
+                          style: const TextStyle(color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (!isTvApp)
+            Positioned(
               left: 4,
               top: 4,
               child: SafeArea(
@@ -292,6 +356,7 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
   @override
   void dispose() {
     _hide?.cancel();
+    _stallTimer?.cancel();
     for (final s in _subs) {
       s.cancel();
     }
