@@ -77,6 +77,9 @@ abstract class PortalClient {
   Future<List<VodCategory>> getVodCategories({bool series = false});
   Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1});
   Future<List<VodSeason>> getSeasons(VodItem series);
+
+  /// 这一季的集。新版 Stalker 门户选到这一季时才读；其他情况直接返回 season.episodes。
+  Future<List<VodEpisode>> getEpisodes(VodItem series, VodSeason season);
   Future<String> resolveVodUrl(VodItem item, {VodEpisode? episode});
 }
 
@@ -335,37 +338,38 @@ class StalkerClient implements PortalClient {
     final type = await _seriesModule();
     final (js, nodes) = await _nodes(type, series.id, '0', '0');
     if (!nodes.any((n) => n.isSeason)) return parseStalkerSeasons(js);
-    // 新版门户：剧 → 季 → 集。每一季再读一次集列表。
-    final out = <VodSeason>[];
+    // 新版门户：剧 → 季 → 集。集列表等选到那一季再读，免得一次翻几十页。
     var n = 0;
-    for (final s in nodes.where((n) => n.isSeason)) {
-      n++;
-      final (_, eps) = await _nodes(type, series.id, s.id, '0');
-      out.add(VodSeason(
-        title: s.name.isEmpty ? 'Season $n' : s.name,
-        episodes: [
-          for (final e in eps)
-            VodEpisode(
-              id: e.id,
-              title: e.name.isEmpty ? 'Episode ${e.number}' : e.name,
-              cmd: e.cmd,
-              number: e.number,
-              season: n,
-              seasonId: s.id,
-            ),
-        ]..sort((a, b) => a.number.compareTo(b.number)),
-      ));
-    }
-    return out.where((s) => s.episodes.isNotEmpty).toList();
+    return [
+      for (final s in nodes.where((n) => n.isSeason))
+        VodSeason(title: s.name.isEmpty ? 'Season ${++n}' : s.name, episodes: const [], id: s.id),
+    ];
+  }
+
+  @override
+  Future<List<VodEpisode>> getEpisodes(VodItem series, VodSeason season) async {
+    if (season.id == null || season.episodes.isNotEmpty) return season.episodes;
+    final type = await _seriesModule();
+    final (_, eps) = await _nodes(type, series.id, season.id!, '0');
+    return [
+      for (final e in eps)
+        VodEpisode(
+          id: e.id,
+          title: e.name.isEmpty ? 'Episode ${e.number}' : e.name,
+          cmd: e.cmd,
+          number: e.number,
+          seasonId: season.id,
+        ),
+    ]..sort((a, b) => a.number.compareTo(b.number));
   }
 
   /// 新版门户：影片或这一集下面的“文件”，播放要用文件的命令去换地址。
-  Future<List<String>> _fileCmds(String type, String movieId, String seasonId, String episodeId) async {
+  Future<List<StalkerVodNode>> _files(String type, String movieId, String seasonId, String episodeId) async {
     try {
       final (_, nodes) = await _nodes(type, movieId, seasonId, episodeId);
-      final cmds = [for (final n in nodes) if (!n.isSeason && n.cmd.isNotEmpty) n.cmd];
-      log.add('[点播] 找到 ${cmds.length} 个文件${cmds.isEmpty ? '' : '：${_maskCmd(cmds.first)}'}');
-      return cmds;
+      final files = nodes.where((n) => !n.isSeason).toList();
+      log.add('[点播] 找到 ${files.length} 个文件${files.isEmpty ? '' : '（文件 id ${files.first.id}）'}');
+      return files;
     } on PortalException {
       return const [];
     }
@@ -377,11 +381,16 @@ class StalkerClient implements PortalClient {
     final type = episode != null ? await _seriesModule() : 'vod';
     log.add('[点播] 影片命令：${cmd.isEmpty ? '（空）' : _maskCmd(cmd)}');
     // 新版门户要先拿到“文件”那一层的命令；老门户直接用影片命令。
-    final files = episode == null
-        ? await _fileCmds(type, item.id, '0', '0')
+    final fileNodes = episode == null
+        ? await _files(type, item.id, '0', '0')
         : episode.seasonId != null
-            ? await _fileCmds(type, item.id, episode.seasonId!, episode.id)
-            : const <String>[];
+            ? await _files(type, item.id, episode.seasonId!, episode.id)
+            : const <StalkerVodNode>[];
+    // 新版门户换地址要用“/media/file_文件id.mpg”。
+    final files = [
+      for (final f in fileNodes) '/media/file_${f.id}.mpg',
+      for (final f in fileNodes) if (f.cmd.isNotEmpty) f.cmd,
+    ];
     // 不同门户认的写法不一样：先用文件命令，再用影片自带的命令，门户说 nothing_to_play 再换常见的写法。
     final candidates = <String>[
       ...files,
@@ -410,6 +419,16 @@ class StalkerClient implements PortalClient {
           if (err != null && err.isNotEmpty) portalError = err;
         } on PortalException {
           // 换下一种写法。
+        }
+      }
+    }
+    // 换不出来时，文件自带的直接地址也能播（别的 App 也是这么做的）。
+    for (final f in fileNodes) {
+      for (final raw in [f.url, f.cmd]) {
+        final u = extractStreamUrl(raw);
+        if (u != null && u.startsWith('http') && !u.contains('localhost')) {
+          log.add('[点播] 门户没给地址，改用文件自带的地址');
+          return u;
         }
       }
     }

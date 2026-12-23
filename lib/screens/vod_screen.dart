@@ -311,6 +311,30 @@ class SeriesScreen extends StatefulWidget {
 class _SeriesScreenState extends State<SeriesScreen> {
   List<VodSeason> _seasons = [];
   int _season = 0;
+  List<VodEpisode> _episodes = [];
+  bool _loadingEps = false;
+  int _epReq = 0;
+
+  Future<void> _pickSeason(int i) async {
+    final req = ++_epReq;
+    setState(() {
+      _season = i;
+      _episodes = _seasons[i].episodes;
+      _loadingEps = _episodes.isEmpty;
+    });
+    if (_episodes.isNotEmpty) return;
+    try {
+      final eps = await widget.client.getEpisodes(widget.series, _seasons[i]);
+      if (!mounted || req != _epReq) return;
+      setState(() {
+        _episodes = eps;
+        _loadingEps = false;
+      });
+    } on PortalException {
+      if (!mounted || req != _epReq) return;
+      setState(() => _loadingEps = false);
+    }
+  }
   bool _loading = true;
   String? _error;
 
@@ -332,6 +356,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
         _seasons = s;
         _loading = false;
       });
+      if (s.isNotEmpty) _pickSeason(0);
     } on PortalException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -385,7 +410,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                 child: ChoiceChip(
                                   label: Text(_seasons[i].title),
                                   selected: i == _season,
-                                  onSelected: (_) => setState(() => _season = i),
+                                  onSelected: (_) => _pickSeason(i),
                                 ),
                               ),
                           ],
@@ -393,10 +418,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
                       ),
                       const Divider(height: 1),
                       Expanded(
-                        child: ListView.builder(
-                          itemCount: _seasons[_season].episodes.length,
+                        child: _loadingEps
+                            ? const Center(child: CircularProgressIndicator())
+                            : ListView.builder(
+                          itemCount: _episodes.length,
                           itemBuilder: (context, i) {
-                            final e = _seasons[_season].episodes[i];
+                            final e = _episodes[i];
                             return ListTile(
                               autofocus: isTvApp && i == 0,
                               leading: const Icon(Icons.play_circle_outline),

@@ -246,6 +246,9 @@ class XtreamClient implements PortalClient {
   }
 
   @override
+  Future<List<VodEpisode>> getEpisodes(VodItem series, VodSeason season) async => season.episodes;
+
+  @override
   Future<String> resolveVodUrl(VodItem item, {VodEpisode? episode}) async {
     final base = _base;
     if (base == null) throw PortalException(PortalErrorKind.unexpectedResponse, 'not logged in');

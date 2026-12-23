@@ -38,9 +38,12 @@ class VodItem {
 
 /// 剧集的一季。
 class VodSeason {
-  const VodSeason({required this.title, required this.episodes});
+  const VodSeason({required this.title, required this.episodes, this.id});
   final String title;
   final List<VodEpisode> episodes;
+
+  /// 新版 Stalker 门户：集列表等选到这一季再读。
+  final String? id;
 }
 
 /// 剧集的一集。
@@ -254,10 +257,13 @@ List<VodSeason> parseXtreamSeriesInfo(dynamic js) {
 
 /// 新版 Stalker 门户的一层列表：季（is_season）、集（is_episode）或文件（is_file）。
 class StalkerVodNode {
-  const StalkerVodNode({required this.id, required this.name, required this.cmd, this.number = 0, this.isSeason = false});
+  const StalkerVodNode({required this.id, required this.name, required this.cmd, this.url = '', this.number = 0, this.isSeason = false});
   final String id;
   final String name;
   final String cmd;
+
+  /// 文件那一层的直接地址（有的门户直接给）。
+  final String url;
   final int number;
   final bool isSeason;
 }
@@ -276,6 +282,7 @@ List<StalkerVodNode> parseStalkerNodes(dynamic js) {
       id: id,
       name: _str(d['name']) ?? _str(d['season_name']) ?? '',
       cmd: d['cmd']?.toString() ?? '',
+      url: d['url']?.toString().replaceAll(' ', '') ?? '',
       number: num,
       isSeason: isSeason,
     ));
