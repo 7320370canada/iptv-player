@@ -76,7 +76,11 @@ class _TvTextFieldState extends State<TvTextField> {
         _stopEditing();
         return KeyEventResult.handled;
       }
-      return KeyEventResult.ignored;
+      // 键盘收起后按上下键：直接退出输入并换框（键盘还在时上下键由键盘自己处理，到不了这里）。
+      if (k != LogicalKeyboardKey.arrowUp && k != LogicalKeyboardKey.arrowDown) {
+        return KeyEventResult.ignored;
+      }
+      _stopEditing();
     }
     if (k == LogicalKeyboardKey.select ||
         k == LogicalKeyboardKey.enter ||
