@@ -45,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _init();
-    WidgetsBinding.instance.addPostFrameCallback((_) => checkForUpdate(context));
+    _mac.addListener(_autoIds);
   }
 
   Future<void> _init() async {
@@ -78,6 +78,26 @@ class _LoginScreenState extends State<LoginScreen> {
     _name.text = a.name;
     _serial.text = a.serialNumber ?? '';
     _deviceId.text = a.deviceId ?? '';
+    if (!a.isXtream) _autoIds();
+  }
+
+  // 自动生成的序列号和设备 ID。用户自己改过就不再覆盖。
+  String _autoSerial = '';
+  String _autoDevice = '';
+
+  void _autoIds() {
+    final mac = normalizeMac(_mac.text);
+    if (mac == null) return;
+    final serial = _serial.text.trim();
+    final device = _deviceId.text.trim();
+    if (serial.isEmpty || serial == _autoSerial) {
+      _autoSerial = serialFromMac(mac);
+      _serial.text = _autoSerial;
+    }
+    if (device.isEmpty || device == _autoDevice) {
+      _autoDevice = deviceIdFromMac(mac);
+      _deviceId.text = _autoDevice;
+    }
   }
 
   Future<void> _regenerate() async {
@@ -391,7 +411,14 @@ class _LoginScreenState extends State<LoginScreen> {
           ]),
       ],
       const SizedBox(height: 12),
-      Text(tr('已保存的账号', 'Saved accounts'), style: theme.textTheme.titleSmall),
+      Row(children: [
+        Expanded(child: Text(tr('已保存的账号', 'Saved accounts'), style: theme.textTheme.titleSmall)),
+        TextButton.icon(
+          onPressed: () => checkForUpdate(context),
+          icon: const Icon(Icons.system_update, size: 18),
+          label: Text(tr('检查更新', 'Check for updates')),
+        ),
+      ]),
       const SizedBox(height: 4),
       Expanded(
         child: _saved.isEmpty

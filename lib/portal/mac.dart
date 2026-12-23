@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'dart:math';
 
 /// MAG 机顶盒常用的 MAC 前缀。门户通常只认这个前缀开头的 MAC。
@@ -26,3 +29,11 @@ String? normalizeMac(String input) {
   final mac = parts.join(':');
   return _macPattern.hasMatch(mac) ? mac : null;
 }
+
+/// 由 MAC 自动算出序列号（MAG 盒子常用做法：MAC 的 MD5，大写，取前 13 位）。
+String serialFromMac(String mac) =>
+    md5.convert(utf8.encode(mac.toUpperCase())).toString().toUpperCase().substring(0, 13);
+
+/// 由 MAC 自动算出设备 ID（MAC 的 SHA-256，大写，64 位）。
+String deviceIdFromMac(String mac) =>
+    sha256.convert(utf8.encode(mac.toUpperCase())).toString().toUpperCase();

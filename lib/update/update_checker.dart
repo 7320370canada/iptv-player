@@ -21,18 +21,30 @@ int? buildNumberFromTag(String? tag) {
   return m == null ? null : int.tryParse(m.group(1)!);
 }
 
-/// 启动时调用：有新版本就弹窗问要不要更新。检查失败时什么都不做。
+/// 点“检查更新”时调用：有新版本就弹窗问要不要更新，没有就提示已是最新版。
 Future<void> checkForUpdate(BuildContext context) async {
+  void say(String zh, String en) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(zh, en))));
+    }
+  }
+
   try {
     final info = await PackageInfo.fromPlatform();
     final current = int.tryParse(info.buildNumber) ?? 0;
     final res = await http
         .get(Uri.parse(_latestReleaseApi), headers: {'Accept': 'application/vnd.github+json'})
         .timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) return;
+    if (res.statusCode != 200) {
+      say('暂时查不到新版本，请稍后再试（HTTP ${res.statusCode}）', 'Couldn\'t check right now (HTTP ${res.statusCode}). Try again later.');
+      return;
+    }
     final json = jsonDecode(res.body);
     final latest = buildNumberFromTag(json is Map ? json['tag_name']?.toString() : null);
-    if (latest == null || latest <= current) return;
+    if (latest == null || latest <= current) {
+      say('已经是最新版本（$current）', 'You have the latest version ($current).');
+      return;
+    }
     if (!context.mounted) return;
 
     final update = await showDialog<bool>(
@@ -53,6 +65,6 @@ Future<void> checkForUpdate(BuildContext context) async {
       await launchUrl(Uri.parse(_downloadUrl), mode: LaunchMode.externalApplication);
     }
   } catch (_) {
-    // 没网或 GitHub 暂时不可用时，不打扰用户。
+    say('检查更新失败，请检查网络后再试', 'Couldn\'t check for updates. Check your connection and try again.');
   }
 }

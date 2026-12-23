@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
 import '../l10n.dart';
+import '../update/update_checker.dart';
 import '../diag/stream_diag.dart';
 
 /// 账号信息：门户、MAC。
@@ -67,6 +68,15 @@ class AccountScreen extends StatelessWidget {
               onPressed: () => _send(context),
               icon: const Icon(Icons.send, size: 18),
               label: Text(tr('发送诊断报告', 'Send report')),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => checkForUpdate(context),
+              icon: const Icon(Icons.system_update, size: 18),
+              label: Text(tr('检查更新', 'Check for updates')),
             ),
           ),
           const SizedBox(height: 4),

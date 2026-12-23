@@ -49,4 +49,11 @@ void main() {
       expect(PortalUrl.parse('  '), isNull);
     });
   });
+  test('serial and device id from MAC', () {
+    final sn = serialFromMac('00:1A:79:64:9C:0F');
+    expect(sn.length, 13);
+    expect(sn, sn.toUpperCase());
+    expect(deviceIdFromMac('00:1a:79:64:9c:0f').length, 64);
+    expect(serialFromMac('00:1a:79:64:9c:0f'), sn);
+  });
 }
