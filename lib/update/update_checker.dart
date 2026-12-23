@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import '../app_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:ota_update/ota_update.dart';
+import 'dart:io';
+
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n.dart';
 
@@ -107,27 +110,41 @@ Future<void> _downloadAndInstall(BuildContext context) async {
   }
 
   try {
-    await for (final e in OtaUpdate().execute(_downloadUrl, destinationFilename: apkName)) {
-      switch (e.status) {
-        case OtaStatus.DOWNLOADING:
-          progress.value = tr('正在下载新版… ${e.value ?? ''}%', 'Downloading the update… ${e.value ?? ''}%');
-          break;
-        case OtaStatus.INSTALLING:
-          closeDialog();
-          return;
-        case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-          closeDialog();
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(tr('需要允许这个 App 安装应用：在系统设置里打开"安装未知应用"后再点一次检查更新',
-                    'Allow this app to install apps (Install unknown apps in system settings), then check again.'))));
-          }
-          return;
-        default:
-          if (e.status.toString().contains('ERROR')) {
-            await fallback('${e.status.name} ${e.value ?? ''}'.trim());
-            return;
-          }
+    // 自己下载：跟着 GitHub 的跳转，边下边显示进度。
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/$apkName');
+    final client = http.Client();
+    try {
+      final res = await client.send(http.Request('GET', Uri.parse(_downloadUrl))).timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) {
+        await fallback('HTTP ${res.statusCode}');
+        return;
+      }
+      final total = res.contentLength ?? 0;
+      var got = 0;
+      final sink = file.openWrite();
+      await for (final chunk in res.stream) {
+        sink.add(chunk);
+        got += chunk.length;
+        if (total > 0) {
+          final pct = (got * 100 ~/ total);
+          progress.value = tr('正在下载新版… $pct%', 'Downloading the update… $pct%');
+        }
+      }
+      await sink.close();
+    } finally {
+      client.close();
+    }
+    closeDialog();
+    // 用安卓标准方式打开安装包，弹出安装界面。第一次会先问要不要允许安装未知应用。
+    final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
+    if (result.type != ResultType.done && context.mounted) {
+      if (result.type == ResultType.permissionDenied) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('需要允许这个 App 安装应用：在系统设置里打开"安装未知应用"后再点一次检查更新',
+                'Allow this app to install apps (Install unknown apps in system settings), then check again.'))));
+      } else {
+        await fallback(result.message);
       }
     }
   } catch (err) {
