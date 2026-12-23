@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
 import '../l10n.dart';
+import '../app_config.dart';
 import '../update/update_checker.dart';
 import '../diag/stream_diag.dart';
 
@@ -46,44 +47,57 @@ class AccountScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(account.name)),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Row(children: [
-            Icon(Icons.check_circle, color: theme.colorScheme.primary),
-            const SizedBox(width: 8),
-            Text(tr('登录成功', 'Logged in'), style: theme.textTheme.titleLarge),
-          ]),
-          const SizedBox(height: 16),
-          _row(tr('门户', 'Portal'), account.portal),
-          if (account.isXtream)
-            _row(tr('用户名', 'Username'), account.username ?? '')
-          else
-            _row('MAC', account.mac),
-          if (info.login != null && info.login!.isNotEmpty) _row(tr('账号', 'Account'), info.login!),
-          const SizedBox(height: 24),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => _send(context),
-              icon: const Icon(Icons.send, size: 18),
-              label: Text(tr('发送诊断报告', 'Send report')),
-            ),
+      // 左边一半是账号信息，右边一半是发送诊断报告和检查更新。
+      body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Row(children: [
+                Icon(Icons.check_circle, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(tr('登录成功', 'Logged in'), style: theme.textTheme.titleLarge),
+              ]),
+              const SizedBox(height: 16),
+              _row(tr('门户', 'Portal'), account.portal),
+              if (account.isXtream)
+                _row(tr('用户名', 'Username'), account.username ?? '')
+              else
+                _row('MAC', account.mac),
+              if (info.login != null && info.login!.isNotEmpty) _row(tr('账号', 'Account'), info.login!),
+            ],
           ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => checkForUpdate(context),
-              icon: const Icon(Icons.system_update, size: 18),
-              label: Text(tr('检查更新', 'Check for updates')),
-            ),
+        ),
+        const VerticalDivider(width: 1),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              SizedBox(
+                height: 48,
+                child: OutlinedButton.icon(
+                  autofocus: isTvApp,
+                  onPressed: () => _send(context),
+                  icon: const Icon(Icons.send, size: 18),
+                  label: Text(tr('发送诊断报告', 'Send report')),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(tr('分组、频道或影片不对时，可以把报告发给开发者。', 'If groups, channels or titles look wrong, send this report to the developer.'),
+                  style: theme.textTheme.bodySmall),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () => checkForUpdate(context),
+                  icon: const Icon(Icons.system_update, size: 18),
+                  label: Text(tr('检查更新', 'Check for updates')),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(tr('分组或频道显示不对时，可以把报告发给开发者。', 'If groups or channels look wrong, send this report to the developer.'),
-              style: theme.textTheme.bodySmall),
-        ],
-      ),
+        ),
+      ]),
     );
   }
 
