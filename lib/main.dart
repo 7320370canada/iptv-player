@@ -4,6 +4,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'screens/login_screen.dart';
 import 'l10n.dart';
+import 'app_config.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,7 @@ class IptvPlayerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const accent = Color(0xFF3B82F6);
     return MaterialApp(
-      title: tr('IPTV 播放器', 'IPTV Player'),
+      title: isTvApp ? tr('IPTV 电视版', 'IPTV TV') : tr('IPTV 播放器', 'IPTV Player'),
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
       darkTheme: ThemeData(

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../app_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,7 +12,7 @@ import '../l10n.dart';
 const _latestReleaseApi =
     'https://api.github.com/repos/7320370canada/iptv-player/releases/latest';
 const _downloadUrl =
-    'https://github.com/7320370canada/iptv-player/releases/latest/download/iptv-player.apk';
+    'https://github.com/7320370canada/iptv-player/releases/latest/download/$apkName';
 
 /// 从 "build-12" 这样的标签里取出 12。
 int? buildNumberFromTag(String? tag) {

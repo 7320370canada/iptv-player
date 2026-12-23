@@ -164,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _select(list[((i < 0 ? 0 : i) + delta + list.length) % list.length]);
   }
 
-  static const _digitKeys = {
+  static final _digitKeys = {
     LogicalKeyboardKey.digit0: '0', LogicalKeyboardKey.digit1: '1', LogicalKeyboardKey.digit2: '2',
     LogicalKeyboardKey.digit3: '3', LogicalKeyboardKey.digit4: '4', LogicalKeyboardKey.digit5: '5',
     LogicalKeyboardKey.digit6: '6', LogicalKeyboardKey.digit7: '7', LogicalKeyboardKey.digit8: '8',

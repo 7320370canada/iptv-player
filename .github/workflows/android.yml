@@ -37,11 +37,6 @@ jobs:
           grep -q 'usesCleartextTraffic' "$MANIFEST" || \
             sed -i 's#<application#<application android:usesCleartextTraffic="true"#' "$MANIFEST"
           sed -i 's#android:label="iptv_player"#android:label="IPTV 播放器"#' "$MANIFEST"
-          # 电视盒子：桌面能显示（LEANBACK_LAUNCHER），不要求触摸屏，用图标当横幅。
-          grep -q 'android.software.leanback' "$MANIFEST" || \
-            sed -i 's#<application#<uses-feature android:name="android.software.leanback" android:required="false"/>\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>\n    <application android:banner="@mipmap/ic_launcher"#' "$MANIFEST"
-          grep -q 'LEANBACK_LAUNCHER' "$MANIFEST" || \
-            sed -i 's#<category android:name="android.intent.category.LAUNCHER"/>#<category android:name="android.intent.category.LAUNCHER"/>\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>#' "$MANIFEST"
           cat "$MANIFEST"
 
       - name: Use the private signing key
@@ -64,15 +59,35 @@ jobs:
 
       - run: flutter test
 
-      - name: Build APK
+      - name: Build phone APK
         run: |
           flutter build apk --release --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk iptv-player.apk
 
+      - name: Build TV box APK
+        # 电视版是另一个 App：包名不同（可以和手机版同时装），名字叫“IPTV 电视版”，
+        # 电视盒子桌面能显示（LEANBACK_LAUNCHER），不要求触摸屏，用图标当横幅。
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's#android:label="IPTV 播放器"#android:label="IPTV 电视版"#' "$MANIFEST"
+          grep -q 'android.software.leanback' "$MANIFEST" || \
+            sed -i 's#<application#<uses-feature android:name="android.software.leanback" android:required="false"/>\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>\n    <application android:banner="@mipmap/ic_launcher"#' "$MANIFEST"
+          grep -q 'LEANBACK_LAUNCHER' "$MANIFEST" || \
+            sed -i 's#<category android:name="android.intent.category.LAUNCHER"/>#<category android:name="android.intent.category.LAUNCHER"/>\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>#' "$MANIFEST"
+          for f in android/app/build.gradle.kts android/app/build.gradle; do
+            [ -f "$f" ] && sed -i '/applicationId/s#com.iptvplayer.iptv_player"#com.iptvplayer.iptv_player_tv"#' "$f" || true
+          done
+          grep -rn "applicationId" android/app/build.gradle* || true
+          cat "$MANIFEST"
+          flutter build apk --release --dart-define=IPTV_TV=true --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }}
+          cp build/app/outputs/flutter-apk/app-release.apk iptv-player-tv.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: iptv-player-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: iptv-player-apks
+          path: |
+            iptv-player.apk
+            iptv-player-tv.apk
 
       - name: Publish download link
         if: github.ref == 'refs/heads/main'
@@ -80,6 +95,8 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: 安装包 ${{ github.run_number }}
-          body: 自动打包的安卓安装包，下载 iptv-player.apk 直接安装。
+          body: 自动打包的安卓安装包。手机装 iptv-player.apk，电视盒子装 iptv-player-tv.apk。
           make_latest: true
-          files: iptv-player.apk
+          files: |
+            iptv-player.apk
+            iptv-player-tv.apk
