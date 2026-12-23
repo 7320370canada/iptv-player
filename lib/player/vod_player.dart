@@ -5,7 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'package:share_plus/share_plus.dart';
+
 import '../app_config.dart';
+import '../diag/stream_diag.dart';
 import '../l10n.dart';
 import '../portal/stalker_client.dart';
 
@@ -23,7 +26,35 @@ class VodPlayerScreen extends StatefulWidget {
 }
 
 class _VodPlayerScreenState extends State<VodPlayerScreen> {
-  final Player _player = Player();
+  final Player _player = Player(configuration: const PlayerConfiguration(logLevel: MPVLogLevel.warn));
+  String? _url;
+  bool _probed = false;
+  int _logLines = 0;
+  bool _started = false;
+  final DateTime _openedAt = DateTime.now();
+
+  void _note(String line) {
+    final log = widget.client.log;
+    log.add('[点播 $_title] $line');
+    if (log.length > 150) log.removeRange(0, log.length - 150);
+  }
+
+  Future<void> _probe() async {
+    final url = _url;
+    if (_probed || url == null) return;
+    _probed = true;
+    _note(await probeStreamUrl(url, widget.client.streamHeaders));
+  }
+
+  Future<void> _sendReport() async {
+    final text = await playbackReport(_title, widget.client.log);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('报告已复制，邮件里没有内容时长按粘贴即可', 'Report copied. If the email is empty, long-press and paste.'))));
+    }
+    await Share.share(text, subject: 'IPTV 诊断报告');
+  }
   late final VideoController _video = VideoController(_player);
   final List<StreamSubscription> _subs = [];
   String? _error;
@@ -40,12 +71,32 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _subs.add(_player.stream.error.listen((e) {
-      widget.client.log.add('[点播 $_title] 播放器报错：$e');
+      _note('播放器报错：${maskStreamUrl(e)}');
+      _probe();
       if (mounted) setState(() => _error = tr('播放出错：$e', 'Playback error: $e'));
+    }));
+    _subs.add(_player.stream.log.listen((l) {
+      // 播放器内部的警告和错误（比如 HTTP 403、找不到解码器），最多记 12 条。
+      final level = l.level.toLowerCase();
+      if (_logLines >= 12 || (level != 'error' && level != 'fatal' && level != 'warn')) return;
+      _logLines++;
+      _note('播放器日志 [${l.prefix}/$level]：${maskStreamUrl(l.text.trim())}');
     }));
     _subs.add(_player.stream.buffering.listen((b) {
       if (!b && _loading && mounted) setState(() => _loading = false);
+      if (!b && !_started && _player.state.duration > Duration.zero) {
+        _started = true;
+        _note('开始播放（${DateTime.now().difference(_openedAt).inMilliseconds} 毫秒，'
+            '时长 ${_fmt(_player.state.duration)}）');
+      }
     }));
+    // 30 秒还没开始播，多半是服务器没回应，也去探测一下。
+    Timer(const Duration(seconds: 30), () {
+      if (mounted && !_started && _error == null) {
+        _note('30 秒还没开始播放');
+        _probe();
+      }
+    });
     _open();
     _showOverlay();
   }
@@ -53,10 +104,11 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
   Future<void> _open() async {
     try {
       final url = await widget.client.resolveVodUrl(widget.item, episode: widget.episode);
-      widget.client.log.add('[点播 $_title] 打开');
+      _url = url;
+      _note('打开：${maskStreamUrl(url)}');
       await _player.open(Media(url, httpHeaders: widget.client.streamHeaders));
     } on PortalException catch (e) {
-      widget.client.log.add('[点播 $_title] 拿不到播放地址：${e.message}');
+      _note('拿不到播放地址：${e.message}');
       if (mounted) {
         setState(() {
           _loading = false;
@@ -84,6 +136,8 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    // 出错时让遥控器去按“发送诊断报告”。
+    if (_error != null) return KeyEventResult.ignored;
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.select ||
@@ -182,7 +236,16 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    autofocus: isTvApp,
+                    onPressed: _sendReport,
+                    icon: const Icon(Icons.send, size: 18),
+                    label: Text(tr('发送诊断报告', 'Send report')),
+                  ),
+                ]),
               ),
             ),
           if (isTvApp && _overlay) _tvOverlay(),

@@ -109,3 +109,41 @@ Future<List<String>> networkLines(String portal) async {
   }
   return lines;
 }
+
+/// 自己请求一次播放地址，看服务器回了什么（403、404、连接数满、超时、正常的视频……）。
+Future<String> probeStreamUrl(String url, Map<String, String> headers) async {
+  final c = http.Client();
+  try {
+    final req = http.Request('GET', Uri.parse(url))
+      ..headers.addAll(headers)
+      ..headers['Range'] = 'bytes=0-4095'
+      ..followRedirects = true
+      ..maxRedirects = 5;
+    final res = await c.send(req).timeout(const Duration(seconds: 10));
+    final bytes = <int>[];
+    try {
+      await for (final chunk in res.stream.timeout(const Duration(seconds: 6))) {
+        bytes.addAll(chunk);
+        if (bytes.length >= 4096) break;
+      }
+    } catch (_) {}
+    return '探测播放地址：HTTP ${res.statusCode}，类型 ${res.headers['content-type'] ?? '无'}，'
+        '长度 ${res.headers['content-length'] ?? res.headers['content-range'] ?? '未知'}，'
+        '内容：${maskStreamUrl(describeStreamBytes(bytes))}';
+  } catch (e) {
+    return '探测播放地址失败：${maskStreamUrl(e.toString())}';
+  } finally {
+    c.close();
+  }
+}
+
+/// 播放出错时直接从播放页发的报告：手机信息 + 这次登录以来的请求和播放记录。
+Future<String> playbackReport(String title, List<String> log) async => [
+      'IPTV 诊断报告',
+      '时间：${DateTime.now().toIso8601String()}',
+      ...await deviceLines(),
+      '内容：$title',
+      '',
+      '请求记录（含播放记录）：',
+      ...log.map((l) => '- $l'),
+    ].join('\n');
