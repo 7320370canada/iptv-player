@@ -22,7 +22,7 @@ class IptvPlayerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const accent = Color(0xFF3B82F6);
     return MaterialApp(
-      title: isTvApp ? tr('IPTV 电视版', 'IPTV TV') : tr('IPTV 播放器', 'IPTV Player'),
+      title: isTvApp ? 'Bstvps Player TV' : 'Bstvps Player',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
       darkTheme: ThemeData(

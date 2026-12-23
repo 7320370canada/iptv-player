@@ -49,7 +49,7 @@ jobs:
             sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
           grep -q 'usesCleartextTraffic' "$MANIFEST" || \
             sed -i 's#<application#<application android:usesCleartextTraffic="true"#' "$MANIFEST"
-          sed -i 's#android:label="iptv_player"#android:label="IPTV 播放器"#' "$MANIFEST"
+          sed -i 's#android:label="iptv_player"#android:label="Bstvps Player"#' "$MANIFEST"
           # 检查更新后由 App 自己下载并弹出安装界面。
           grep -q 'REQUEST_INSTALL_PACKAGES' "$MANIFEST" || \
             sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application#' "$MANIFEST"
@@ -84,11 +84,11 @@ jobs:
           bash .github/sign-apk.sh iptv-player.apk
 
       - name: Build TV box APK
-        # 电视版是另一个 App：包名不同（可以和手机版同时装），名字叫“IPTV 电视版”，
+        # 电视版是另一个 App：包名不同（可以和手机版同时装），名字叫“Bstvps Player TV”，
         # 电视盒子桌面能显示（LEANBACK_LAUNCHER），不要求触摸屏，用图标当横幅。
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
-          sed -i 's#android:label="IPTV 播放器"#android:label="IPTV 电视版"#' "$MANIFEST"
+          sed -i 's#android:label="Bstvps Player"#android:label="Bstvps Player TV"#' "$MANIFEST"
           grep -q 'android.software.leanback' "$MANIFEST" || \
             sed -i 's#<application#<uses-feature android:name="android.software.leanback" android:required="false"/>\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>\n    <application android:banner="@mipmap/ic_launcher"#' "$MANIFEST"
           grep -q 'LEANBACK_LAUNCHER' "$MANIFEST" || \
