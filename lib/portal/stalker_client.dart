@@ -257,18 +257,34 @@ class StalkerClient implements PortalClient {
   }
 
   @override
-  bool get hasSeparateSeries => false;
+  bool get hasSeparateSeries => true;
+
+  /// 剧集用哪个接口：新版门户有单独的 type=series，老门户的剧集混在 type=vod 里。
+  String? _seriesType;
+
+  Future<String> _seriesModule() async {
+    if (_seriesType != null) return _seriesType!;
+    try {
+      final js = await _call({'type': 'series', 'action': 'get_categories'});
+      if (parseStalkerVodCategories(js).isNotEmpty) return _seriesType = 'series';
+    } on PortalException {
+      // 没有单独的剧集接口。
+    }
+    return _seriesType = 'vod';
+  }
 
   @override
   Future<List<VodCategory>> getVodCategories({bool series = false}) async {
-    final js = await _call({'type': 'vod', 'action': 'get_categories'});
+    final type = series ? await _seriesModule() : 'vod';
+    final js = await _call({'type': type, 'action': 'get_categories'});
     return parseStalkerVodCategories(js);
   }
 
   @override
   Future<VodPage> getVodItems(String categoryId, {bool series = false, int page = 1}) async {
+    final type = series ? await _seriesModule() : 'vod';
     final js = await _call({
-      'type': 'vod',
+      'type': type,
       'action': 'get_ordered_list',
       'category': categoryId,
       'genre': '*',
@@ -276,13 +292,23 @@ class StalkerClient implements PortalClient {
       'sortby': 'added',
       'p': '$page',
     });
-    return parseStalkerVodPage(js, portalBase: portalBase, page: page);
+    final result = parseStalkerVodPage(js, portalBase: portalBase, page: page);
+    if (type == 'series') {
+      // 单独的剧集接口返回的都是剧。
+      return VodPage([
+        for (final i in result.items)
+          VodItem(id: i.id, name: i.name, poster: i.poster, cmd: i.cmd, year: i.year, rating: i.rating, plot: i.plot, isSeries: true),
+      ], hasMore: result.hasMore);
+    }
+    // 剧集混在点播里时：电影栏只放电影，剧集栏只放剧。
+    return VodPage(result.items.where((i) => i.isSeries == series).toList(), hasMore: result.hasMore);
   }
 
   @override
   Future<List<VodSeason>> getSeasons(VodItem series) async {
+    final type = await _seriesModule();
     final js = await _call({
-      'type': 'vod',
+      'type': type,
       'action': 'get_ordered_list',
       'movie_id': series.id,
       'season_id': '0',
@@ -299,7 +325,7 @@ class StalkerClient implements PortalClient {
     final cmd = episode?.cmd.isNotEmpty == true ? episode!.cmd : item.cmd;
     try {
       final js = await _call({
-        'type': 'vod',
+        'type': episode != null ? await _seriesModule() : 'vod',
         'action': 'create_link',
         'cmd': cmd,
         'series': episode == null ? '' : '${episode.number}',

@@ -139,11 +139,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 打开点播。进去时先停下直播，回来再接着播。
-  Future<void> _openVod() async {
+  Future<void> _openVod({required bool series}) async {
     final wasPlaying = _live.current != null;
     await _live.player.pause();
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VodScreen(client: widget.client)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VodScreen(client: widget.client, series: series)));
     if (mounted && wasPlaying) _live.retry();
   }
 
@@ -195,9 +195,14 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
-              tooltip: tr('点播（电影和剧集）', 'Movies & series'),
+              tooltip: tr('电影', 'Movies'),
               icon: const Icon(Icons.movie_outlined, size: 20),
-              onPressed: _openVod,
+              onPressed: () => _openVod(series: false),
+            ),
+            IconButton(
+              tooltip: tr('剧集', 'TV series'),
+              icon: const Icon(Icons.video_library_outlined, size: 20),
+              onPressed: () => _openVod(series: true),
             ),
             IconButton(
               tooltip: tr('账号信息', 'Account info'),

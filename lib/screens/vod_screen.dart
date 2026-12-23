@@ -8,18 +8,19 @@ import '../portal/stalker_client.dart';
 const _panel = Color(0xFF151A21);
 const _muted = Color(0xFF9AA4B2);
 
-/// 点播：左边分类，右边影片海报。Xtream 还有“电影 / 剧集”切换。
+/// 点播：左边分类，右边海报。电影和剧集是两个入口，各有自己的分类。
 class VodScreen extends StatefulWidget {
-  const VodScreen({super.key, required this.client});
+  const VodScreen({super.key, required this.client, this.series = false});
 
   final PortalClient client;
+  final bool series;
 
   @override
   State<VodScreen> createState() => _VodScreenState();
 }
 
 class _VodScreenState extends State<VodScreen> {
-  bool _series = false;
+  late final bool _series = widget.series;
   List<VodCategory> _cats = [];
   String? _cat;
   bool _loadingCats = true;
@@ -31,6 +32,7 @@ class _VodScreenState extends State<VodScreen> {
   int _page = 0;
   String? _itemError;
   int _req = 0;
+  int _emptyPages = 0;
   final _search = TextEditingController();
 
   @override
@@ -72,6 +74,7 @@ class _VodScreenState extends State<VodScreen> {
       _hasMore = true;
       _itemError = null;
       _search.clear();
+      _emptyPages = 0;
     });
     _more();
   }
@@ -88,9 +91,20 @@ class _VodScreenState extends State<VodScreen> {
       setState(() {
         _page++;
         _items.addAll(page.items.where((i) => seen.add(i.id)));
-        _hasMore = page.hasMore && page.items.isNotEmpty;
+        _hasMore = page.hasMore;
         _loadingItems = false;
       });
+      // 剧集混在点播里时，有的页筛完是空的，接着往后翻，最多连翻 10 页。
+      if (page.items.isEmpty && _hasMore) {
+        _emptyPages++;
+        if (_emptyPages < 10) {
+          _more();
+        } else {
+          setState(() => _hasMore = false);
+        }
+      } else {
+        _emptyPages = 0;
+      }
     } on PortalException catch (e) {
       if (!mounted || req != _req) return;
       setState(() {
@@ -138,27 +152,8 @@ class _VodScreenState extends State<VodScreen> {
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).pop(),
           ),
-          Text(tr('点播', 'Movies & series'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Text(_series ? tr('剧集', 'TV series') : tr('电影', 'Movies'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ]),
-        if (widget.client.hasSeparateSeries)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-            child: SegmentedButton<bool>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: false, label: Text(tr('电影', 'Movies'))),
-                ButtonSegment(value: true, label: Text(tr('剧集', 'Series'))),
-              ],
-              selected: {_series},
-              onSelectionChanged: (s) {
-                setState(() {
-                  _series = s.first;
-                  _cat = null;
-                });
-                _loadCats();
-              },
-            ),
-          ),
         const Divider(height: 1),
         Expanded(
           child: _loadingCats
@@ -174,7 +169,7 @@ class _VodScreenState extends State<VodScreen> {
                       ),
                     )
                   : _cats.isEmpty
-                      ? Center(child: Text(tr('没有点播内容', 'No movies or series'), style: const TextStyle(color: _muted)))
+                      ? Center(child: Text(_series ? tr('没有剧集', 'No series') : tr('没有电影', 'No movies'), style: const TextStyle(color: _muted)))
                       : ListView.builder(
                           itemCount: _cats.length,
                           itemBuilder: (context, i) {
