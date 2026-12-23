@@ -70,6 +70,14 @@ class _HomeScreenState extends State<HomeScreen> {
         // 没有分类也能看频道。
       }
       final channels = await widget.client.getChannels();
+      // 频道带分组但分组没读到（比如服务器刚才限流），再读一次。
+      if (genres.isEmpty && channels.any((c) => c.genreId.isNotEmpty)) {
+        try {
+          genres = await widget.client.getGenres();
+        } on PortalException {
+          // 仍然失败就只显示“全部”。
+        }
+      }
       if (!mounted) return;
       setState(() {
         _favorites = favorites;

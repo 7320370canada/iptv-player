@@ -52,17 +52,28 @@ class XtreamClient implements PortalClient {
     final action = params['action'] ?? 'login';
     final where = '${uri.scheme}://${uri.host}:${uri.port}${uri.path} [$action]';
     http.Response res;
-    try {
-      res = await _http
-          .get(uri, headers: {'User-Agent': _userAgent})
-          .timeout(const Duration(seconds: 20));
-    } catch (e) {
-      log.add('$where 连接失败：$e');
-      throw PortalException(PortalErrorKind.unreachable, e.toString());
+    String text;
+    var attempt = 0;
+    while (true) {
+      attempt++;
+      try {
+        res = await _http
+            .get(uri, headers: {'User-Agent': _userAgent})
+            .timeout(const Duration(seconds: 30));
+      } catch (e) {
+        log.add('$where 连接失败：$e');
+        throw PortalException(PortalErrorKind.unreachable, e.toString());
+      }
+      text = utf8.decode(res.bodyBytes, allowMalformed: true);
+      log.add('$where HTTP ${res.statusCode}，类型 ${res.headers['content-type'] ?? '无'}，'
+          '长度 ${res.bodyBytes.length}，内容：${_snippet(text.replaceAll(password, '***'))}');
+      // 有的服务器短时间内请求太多会回 503/429（限流），等一会儿再试。
+      final busy = res.statusCode == 503 || res.statusCode == 429 || res.statusCode == 502;
+      if (!busy || attempt >= 5) break;
+      final wait = Duration(seconds: attempt * 2);
+      log.add('$where 服务器忙，${wait.inSeconds} 秒后重试（第 $attempt 次）');
+      await Future<void>.delayed(wait);
     }
-    final text = utf8.decode(res.bodyBytes, allowMalformed: true);
-    log.add('$where HTTP ${res.statusCode}，类型 ${res.headers['content-type'] ?? '无'}，'
-        '长度 ${res.bodyBytes.length}，内容：${_snippet(text.replaceAll(password, '***'))}');
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw PortalException(PortalErrorKind.badCredentials, 'HTTP ${res.statusCode}');
     }
