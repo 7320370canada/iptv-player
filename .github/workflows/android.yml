@@ -48,6 +48,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             mkdir -p ~/.android
             echo "$KEYSTORE_B64" | tr -d ' \n\r' | base64 -d > ~/.android/debug.keystore
+            cp ~/.android/debug.keystore "$RUNNER_TEMP/iptv.jks"
             echo "Using the private signing key."
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; this APK cannot update an existing install."
@@ -63,6 +64,7 @@ jobs:
         run: |
           flutter build apk --release --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk iptv-player.apk
+          bash .github/sign-apk.sh iptv-player.apk
 
       - name: Build TV box APK
         # 电视版是另一个 App：包名不同（可以和手机版同时装），名字叫“IPTV 电视版”，
@@ -81,6 +83,7 @@ jobs:
           cat "$MANIFEST"
           flutter build apk --release --dart-define=IPTV_TV=true --build-number=${{ github.run_number }} --build-name=0.1.${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk iptv-player-tv.apk
+          bash .github/sign-apk.sh iptv-player-tv.apk
 
       - uses: actions/upload-artifact@v4
         with:
