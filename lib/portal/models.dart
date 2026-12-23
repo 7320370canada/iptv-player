@@ -17,6 +17,7 @@ class Channel {
     required this.cmd,
     required this.genreId,
     this.logo,
+    this.extraGenreIds = const [],
   });
 
   final String id;
@@ -26,6 +27,11 @@ class Channel {
   /// 播放命令，第三阶段用它向门户换出真实播放地址。
   final String cmd;
   final String genreId;
+
+  /// 有的服务器一个频道属于多个分组（Xtream 的 category_ids）。
+  final List<String> extraGenreIds;
+
+  bool inGenre(String id) => genreId == id || extraGenreIds.contains(id);
   final String? logo;
 }
 

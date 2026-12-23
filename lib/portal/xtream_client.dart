@@ -157,12 +157,21 @@ List<Channel> parseXtreamStreams(dynamic js) {
     final name = s['name']?.toString().trim() ?? '';
     if (id.isEmpty || name.isEmpty) continue;
     final icon = s['stream_icon']?.toString().trim();
+    // 新版服务器用 category_ids 列表，老版用 category_id。
+    final ids = <String>[
+      if ((s['category_id']?.toString() ?? '').isNotEmpty && s['category_id'].toString() != 'null')
+        s['category_id'].toString(),
+      if (s['category_ids'] is List)
+        for (final c in s['category_ids'] as List)
+          if (c != null && c.toString().isNotEmpty) c.toString(),
+    ];
     out.add(Channel(
       id: id,
       name: name,
       number: int.tryParse(s['num']?.toString() ?? '') ?? 0,
       cmd: '',
-      genreId: s['category_id']?.toString() ?? '',
+      genreId: ids.isEmpty ? '' : ids.first,
+      extraGenreIds: ids.length > 1 ? ids.sublist(1) : const [],
       logo: icon != null && icon.startsWith('http') ? icon : null,
     ));
   }

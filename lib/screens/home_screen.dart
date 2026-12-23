@@ -73,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _favorites = favorites;
-        _genres = genres.where((g) => channels.any((c) => c.genreId == g.id)).toList();
+        _genres = genres.where((g) => channels.any((c) => c.inGenre(g.id))).toList();
         _channels = channels;
         _loading = false;
         if (channels.isEmpty) _error = tr('门户没有返回任何频道。', 'The portal returned no channels.');
@@ -92,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_group == _fav) {
       list = list.where((c) => _favorites.contains(c.id));
     } else if (_group != _all) {
-      list = list.where((c) => c.genreId == _group);
+      list = list.where((c) => c.inGenre(_group));
     }
     return searchChannels(list.toList(), _search.text);
   }
@@ -100,7 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _countIn(String group) {
     if (group == _all) return _channels.length;
     if (group == _fav) return _channels.where((c) => _favorites.contains(c.id)).length;
-    return _channels.where((c) => c.genreId == group).length;
+    return _channels.where((c) => c.inGenre(group)).length;
   }
 
   Future<void> _select(Channel c) async {
@@ -180,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: tr('账号信息', 'Account info'),
               icon: const Icon(Icons.person_outline, size: 20),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => AccountScreen(account: widget.account, info: widget.info),
+                builder: (_) => AccountScreen(account: widget.account, info: widget.info, log: widget.client.log),
               )),
             ),
             IconButton(

@@ -22,6 +22,14 @@ void main() {
     expect(list.first.logo, isNull);
   });
 
+  test('支持 category_ids 列表', () {
+    final list = parseXtreamStreams([
+      {'num': 1, 'name': 'A', 'stream_id': 1, 'category_id': null, 'category_ids': [7, 9]},
+    ]);
+    expect(list.single.genreId, '7');
+    expect(list.single.inGenre('9'), isTrue);
+  });
+
   test('解析节目单（base64）', () {
     final items = parseXtreamEpg({
       'epg_listings': [

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../accounts/account_store.dart';
 import '../portal/stalker_client.dart';
@@ -6,10 +8,35 @@ import '../l10n.dart';
 
 /// 账号信息：门户、MAC。
 class AccountScreen extends StatelessWidget {
-  const AccountScreen({super.key, required this.account, required this.info});
+  const AccountScreen({super.key, required this.account, required this.info, this.log = const []});
 
   final PortalAccount account;
   final PortalAccountInfo info;
+
+  /// 这次登录以来和服务器的请求记录，用来发诊断报告。
+  final List<String> log;
+
+  String _report() => [
+        'IPTV 诊断报告',
+        '时间：${DateTime.now().toIso8601String()}',
+        '结果：登录成功',
+        '登录方式：${account.isXtream ? 'Xtream Codes' : 'MAC'}',
+        '门户地址：${account.portal}',
+        '',
+        '请求记录：',
+        ...log.map((l) => '- $l'),
+      ].join('\n');
+
+  Future<void> _send(BuildContext context) async {
+    final text = _report();
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('报告已复制，邮件里没有内容时长按粘贴即可',
+              'Report copied. If the email is empty, long-press and paste.'))));
+    }
+    await Share.share(text, subject: 'IPTV 诊断报告');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +58,18 @@ class AccountScreen extends StatelessWidget {
           else
             _row('MAC', account.mac),
           if (info.login != null && info.login!.isNotEmpty) _row(tr('账号', 'Account'), info.login!),
+          const SizedBox(height: 24),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => _send(context),
+              icon: const Icon(Icons.send, size: 18),
+              label: Text(tr('发送诊断报告', 'Send report')),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(tr('分组或频道显示不对时，可以把报告发给开发者。', 'If groups or channels look wrong, send this report to the developer.'),
+              style: theme.textTheme.bodySmall),
         ],
       ),
     );
