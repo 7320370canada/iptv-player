@@ -11,6 +11,7 @@ import 'home_screen.dart';
 import 'tv_home_screen.dart';
 import '../app_config.dart';
 import '../l10n.dart';
+import '../widgets/tv_text_field.dart';
 import '../diag/stream_diag.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -255,40 +256,6 @@ class _LoginScreenState extends State<LoginScreen> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       );
 
-  /// 电视遥控器在输入框里按方向键时，跳到上一个、下一个或旁边的输入框/按钮。
-  /// 左右键只在光标已经到头时才跳走，其余时候照常移动光标。
-  KeyEventResult _leaveTextField(FocusNode node, KeyEvent e) {
-    if (!isTvApp || (e is! KeyDownEvent && e is! KeyRepeatEvent)) return KeyEventResult.ignored;
-    final focus = FocusManager.instance.primaryFocus;
-    final ctx = focus?.context;
-    if (focus == null || ctx == null) return KeyEventResult.ignored;
-    final editable = ctx.findAncestorStateOfType<EditableTextState>();
-    if (editable == null) return KeyEventResult.ignored;
-    final value = editable.textEditingValue;
-    final sel = value.selection;
-    TraversalDirection? dir;
-    if (e.logicalKey == LogicalKeyboardKey.arrowDown) dir = TraversalDirection.down;
-    if (e.logicalKey == LogicalKeyboardKey.arrowUp) dir = TraversalDirection.up;
-    if (e.logicalKey == LogicalKeyboardKey.arrowRight &&
-        (!sel.isValid || (sel.isCollapsed && sel.baseOffset >= value.text.length))) {
-      dir = TraversalDirection.right;
-    }
-    if (e.logicalKey == LogicalKeyboardKey.arrowLeft &&
-        (!sel.isValid || (sel.isCollapsed && sel.baseOffset <= 0))) {
-      dir = TraversalDirection.left;
-    }
-    if (dir == null) return KeyEventResult.ignored;
-    if (!focus.focusInDirection(dir)) {
-      // 这个方向没有东西时，上下键按顺序跳到前一个/后一个。
-      if (dir == TraversalDirection.down || dir == TraversalDirection.right) {
-        focus.nextFocus();
-      } else {
-        focus.previousFocus();
-      }
-    }
-    return KeyEventResult.handled;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -312,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ]),
       const SizedBox(height: 10),
-      TextField(
+      TvTextField(
         controller: _portal,
         keyboardType: TextInputType.url,
         autocorrect: false,
@@ -322,13 +289,13 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       const SizedBox(height: 10),
       if (_xtream) ...[
-        TextField(
+        TvTextField(
           controller: _user,
           autocorrect: false,
           decoration: _field(tr('用户名', 'Username')),
         ),
         const SizedBox(height: 10),
-        TextField(
+        TvTextField(
           controller: _pass,
           obscureText: _hidePass,
           autocorrect: false,
@@ -343,7 +310,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ] else Row(children: [
         Expanded(
-          child: TextField(
+          child: TvTextField(
             controller: _mac,
             autocorrect: false,
             textCapitalization: TextCapitalization.characters,
@@ -362,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ]),
       const SizedBox(height: 10),
-      TextField(controller: _name, decoration: _field(tr('账号名称（可不填）', 'Account name (optional)'))),
+      TvTextField(controller: _name, decoration: _field(tr('账号名称（可不填）', 'Account name (optional)'))),
       if (!_xtream) Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
@@ -374,9 +341,9 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       if (_showAdvanced && !_xtream)
         Row(children: [
-          Expanded(child: TextField(controller: _serial, decoration: _field(tr('序列号', 'Serial number')))),
+          Expanded(child: TvTextField(controller: _serial, decoration: _field(tr('序列号', 'Serial number')))),
           const SizedBox(width: 8),
-          Expanded(child: TextField(controller: _deviceId, decoration: _field(tr('设备 ID', 'Device ID')))),
+          Expanded(child: TvTextField(controller: _deviceId, decoration: _field(tr('设备 ID', 'Device ID')))),
         ]),
     ]);
 
@@ -444,7 +411,6 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Focus(
         canRequestFocus: false,
         skipTraversal: true,
-        onKeyEvent: _leaveTextField,
         child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
