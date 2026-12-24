@@ -9,3 +9,4 @@ build/
 /android/local.properties
 /ios/Flutter/flutter_export_environment.sh
 /ios/Pods/
+assets/ca-roots.pem

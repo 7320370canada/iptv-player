@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../app_config.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:io';
 
@@ -36,9 +38,11 @@ Future<void> checkForUpdate(BuildContext context) async {
   try {
     final info = await PackageInfo.fromPlatform();
     final current = int.tryParse(info.buildNumber) ?? 0;
-    final res = await http
+    final api = await _updateClient();
+    final res = await api
         .get(Uri.parse(_latestReleaseApi), headers: {'Accept': 'application/vnd.github+json'})
         .timeout(const Duration(seconds: 10));
+    api.close();
     if (res.statusCode != 200) {
       say('暂时查不到新版本，请稍后再试（HTTP ${res.statusCode}）', 'Couldn\'t check right now (HTTP ${res.statusCode}). Try again later.');
       return;
@@ -113,7 +117,7 @@ Future<void> _downloadAndInstall(BuildContext context) async {
     // 自己下载：跟着 GitHub 的跳转，边下边显示进度。
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/$apkName');
-    final client = http.Client();
+    final client = await _updateClient();
     try {
       final res = await client.send(http.Request('GET', Uri.parse(_downloadUrl))).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) {
@@ -173,5 +177,24 @@ Future<void> _downloadAndInstall(BuildContext context) async {
     );
   } catch (err) {
     await fallback(err.toString());
+  }
+}
+
+
+/// 下载更新用的 http 客户端：除了系统自带的根证书，再加上打包进 App 的一套根证书。
+/// 老的电视盒子系统证书太旧，没有 GitHub 下载服务器用的根证书，会报 CERTIFICATE_VERIFY_FAILED。
+/// 证书校验照常进行，只是多认几个根证书。
+Future<http.Client> _updateClient() async {
+  try {
+    final pem = await rootBundle.load('assets/ca-roots.pem');
+    final ctx = SecurityContext(withTrustedRoots: true);
+    try {
+      ctx.setTrustedCertificatesBytes(pem.buffer.asUint8List());
+    } on TlsException {
+      // 有的证书和系统里的重复时会报错，忽略即可。
+    }
+    return IOClient(HttpClient(context: ctx));
+  } catch (_) {
+    return http.Client();
   }
 }

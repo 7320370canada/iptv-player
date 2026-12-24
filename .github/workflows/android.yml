@@ -70,6 +70,12 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; this APK cannot update an existing install."
           fi
 
+      - name: Bundle root certificates for old TV boxes
+        # 老盒子的系统根证书太旧，下载更新时认不出 GitHub 的证书。把 Ubuntu 的 Mozilla 根证书打包进 App。
+        run: |
+          mkdir -p assets
+          cp /etc/ssl/certs/ca-certificates.crt assets/ca-roots.pem
+          grep -c "BEGIN CERTIFICATE" assets/ca-roots.pem
       - run: flutter pub get
 
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
