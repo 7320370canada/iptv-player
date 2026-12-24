@@ -8,6 +8,7 @@ import '../app_config.dart';
 import '../l10n.dart';
 import '../player/vod_player.dart';
 import '../portal/stalker_client.dart';
+import '../widgets/tv_focus.dart';
 
 const _panel = Color(0xFF151A21);
 const _muted = Color(0xFF9AA4B2);
@@ -201,18 +202,26 @@ class _VodScreenState extends State<VodScreen> {
                           itemCount: _cats.length,
                           itemBuilder: (context, i) {
                             final c = _cats[i];
+                            if (isTvApp) {
+                              // 电视上焦点停在哪个分类，右边就换成这个分类；焦点所在的分类蓝底显示。
+                              return TvFocusTile(
+                                autofocus: i == 0,
+                                selected: c.id == _cat,
+                                title: c.title,
+                                titleMaxLines: 2,
+                                onFocusChange: (has) { if (has) _pick(c.id); },
+                                onTap: () {
+                                  _pick(c.id);
+                                  FocusScope.of(context).focusInDirection(TraversalDirection.right);
+                                },
+                              );
+                            }
                             return ListTile(
                               dense: true,
-                              autofocus: isTvApp && i == 0,
                               selected: c.id == _cat,
                               selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                               title: Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                              // 电视上焦点停在哪个分类，右边就换成这个分类。
-                              onFocusChange: isTvApp ? (has) { if (has) _pick(c.id); } : null,
-                              onTap: () {
-                                _pick(c.id);
-                                if (isTvApp) FocusScope.of(context).focusInDirection(TraversalDirection.right);
-                              },
+                              onTap: () => _pick(c.id),
                             );
                           },
                         ),
@@ -459,13 +468,21 @@ class _SeriesScreenState extends State<SeriesScreen> {
                           itemCount: _episodes.length,
                           itemBuilder: (context, i) {
                             final e = _episodes[i];
+                            void open() => Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => VodPlayerScreen(client: widget.client, item: s, episode: e),
+                                ));
+                            if (isTvApp) {
+                              return TvFocusTile(
+                                autofocus: i == 0,
+                                leading: const Icon(Icons.play_circle_outline),
+                                title: e.title,
+                                onTap: open,
+                              );
+                            }
                             return ListTile(
-                              autofocus: isTvApp && i == 0,
                               leading: const Icon(Icons.play_circle_outline),
                               title: Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => VodPlayerScreen(client: widget.client, item: s, episode: e),
-                              )),
+                              onTap: open,
                             );
                           },
                         ),

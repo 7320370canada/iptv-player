@@ -6,6 +6,7 @@ import '../player/player_view.dart';
 import '../portal/stalker_client.dart';
 import 'account_screen.dart';
 import 'vod_screen.dart';
+import 'login_screen.dart';
 import '../l10n.dart';
 
 const String _all = '__all__';
@@ -154,8 +155,44 @@ class _HomeScreenState extends State<HomeScreen> {
     await widget.store.setFavorites(widget.account, _favorites);
   }
 
+  /// 返回键和“切换账号”：打开登录页盖在主界面上面。在登录页按返回键回到这里，不用重新加载。
+  Future<void> _goLogin() async {
+    final wasPlaying = _live.current != null;
+    await _live.player.pause();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LoginScreen(store: widget.store, returnable: true),
+    ));
+    // 在登录页登录了别的账号时，这个主界面已经被换掉，不再恢复播放。
+    if (mounted && (ModalRoute.of(context)?.isActive ?? false) && wasPlaying) _live.retry();
+  }
+
+  /// 返回键：先关搜索，再回到分组列表，最后打开登录页。
+  void _onBack() {
+    if (_searching) {
+      setState(() {
+        _searching = false;
+        _search.clear();
+      });
+    } else if (!_showGroups) {
+      setState(() => _showGroups = true);
+    } else {
+      _goLogin();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: _scaffold(),
+    );
+  }
+
+  Widget _scaffold() {
     return Scaffold(
       body: SafeArea(
         child: _loading
@@ -214,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
             IconButton(
               tooltip: tr('切换账号', 'Switch account'),
               icon: const Icon(Icons.swap_horiz, size: 20),
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: _goLogin,
             ),
           ]),
         ),

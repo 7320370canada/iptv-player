@@ -15,9 +15,13 @@ import '../widgets/tv_text_field.dart';
 import '../diag/stream_diag.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.store});
+  const LoginScreen({super.key, this.store, this.returnable = false});
 
   final AccountStore? store;
+
+  /// 从主界面打开的登录页：按返回键回到主界面，不自动登录；
+  /// 在这里登录别的账号时，新主界面替换掉原来的。
+  final bool returnable;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -64,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (saved.isNotEmpty) _fill(saved.first);
     });
     // 打开 App 时自动用上次的账号登录。
-    if (saved.isNotEmpty && !_autoTried) {
+    if (saved.isNotEmpty && !_autoTried && !widget.returnable) {
       _autoTried = true;
       await _login(existing: saved.first);
     }
@@ -191,11 +195,17 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _busy = false);
     // HomeScreen 用完会关闭 client。
-    await Navigator.of(context).push(MaterialPageRoute(
+    final route = MaterialPageRoute(
       builder: (_) => isTvApp
           ? TvHomeScreen(client: client, account: account, info: info, store: _store)
           : HomeScreen(client: client, account: account, info: info, store: _store),
-    ));
+    );
+    if (widget.returnable) {
+      // 换成新账号的主界面，原来的主界面和这个登录页都关掉，只留最底下的登录页。
+      await Navigator.of(context).pushAndRemoveUntil(route, (r) => r.isFirst);
+      return;
+    }
+    await Navigator.of(context).push(route);
     // 从主界面点“切换账号”回到这里：信息保持填好，可以改了再登录。
     final saved = await _store.load();
     if (mounted) setState(() => _saved = saved);
@@ -348,15 +358,28 @@ class _LoginScreenState extends State<LoginScreen> {
     ]);
 
     final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 48,
-        child: FilledButton(
-          onPressed: _busy ? null : () => _login(),
-          child: _busy
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(tr('登录', 'Log in'), style: const TextStyle(fontSize: 16)),
+      Row(children: [
+        Expanded(
+          child: SizedBox(
+            height: 48,
+            child: FilledButton(
+              onPressed: _busy ? null : () => _login(),
+              child: _busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(tr('登录', 'Log in'), style: const TextStyle(fontSize: 16)),
+            ),
+          ),
         ),
-      ),
+        const SizedBox(width: 10),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: () => SystemNavigator.pop(),
+            icon: const Icon(Icons.power_settings_new, size: 18),
+            label: Text(tr('退出', 'Exit')),
+          ),
+        ),
+      ]),
       if (_error != null) ...[
         const SizedBox(height: 8),
         Text(_error!,
@@ -407,7 +430,18 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     ]);
 
-    return Scaffold(
+    return PopScope(
+      // 从主界面打开的登录页：返回键回到主界面。最底下的登录页：返回键不退出，要点“退出”按钮。
+      canPop: widget.returnable,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(tr('要退出 App，请点右边的“退出”按钮', 'To close the app, press Exit on the right.'))));
+      },
+      child: Scaffold(
       body: Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -421,7 +455,8 @@ class _LoginScreenState extends State<LoginScreen> {
           ]),
         ),
       ),
-      )
+      ),
+    ),
     );
   }
 

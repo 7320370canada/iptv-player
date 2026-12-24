@@ -9,13 +9,15 @@ import '../player/player_view.dart';
 import '../portal/stalker_client.dart';
 import 'account_screen.dart';
 import 'vod_screen.dart';
+import 'login_screen.dart';
+import '../widgets/tv_focus.dart';
 import '../l10n.dart';
 
 const String _all = '__all__';
 const String _fav = '__fav__';
 
 /// 电视盒子版主界面（遥控器操作）：右半边是播放窗口和节目单；
-/// 左半边分成分组列表和频道列表两栏，分组一直显示。焦点停在哪个分组，右边就显示这个分组的频道。
+/// 左半边最上面是菜单栏，下面整块是频道列表。在频道列表按左键弹出分组列表。
 class TvHomeScreen extends StatefulWidget {
   const TvHomeScreen({
     super.key,
@@ -209,13 +211,118 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
     return KeyEventResult.ignored;
   }
 
+  /// 返回键和“切换账号”：打开登录页盖在主界面上面。在登录页按返回键回到这里，不用重新加载。
+  Future<void> _goLogin() async {
+    final wasPlaying = _live.current != null;
+    await _live.player.pause();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LoginScreen(store: widget.store, returnable: true),
+    ));
+    // 在登录页登录了别的账号时，这个主界面已经被换掉，不再恢复播放。
+    if (mounted && (ModalRoute.of(context)?.isActive ?? false) && wasPlaying) _live.retry();
+  }
+
+  void _onBack() {
+    if (_showGroups) {
+      _closeGroups();
+    } else if (_searching) {
+      _closeSearch();
+      _focusChannels();
+    } else {
+      _goLogin();
+    }
+  }
+
+  // 分组列表：在频道列表按左键弹出，选好分组按 OK 回到频道列表。
+  final _groupScroll = ScrollController();
+  final _channelScroll = ScrollController();
+  final _groupTarget = FocusNode();
+  final _channelTarget = FocusNode();
+  int _channelTargetIndex = 0;
+  bool _showGroups = false;
+  static const double _groupRow = 48;
+  static const double _channelRow = 56;
+
+  List<MapEntry<String, String>> get _groupEntries => [
+        MapEntry(_all, tr('全部', 'All')),
+        MapEntry(_fav, tr('收藏', 'Favorites')),
+        for (final g in _genres) MapEntry(g.id, g.title),
+      ];
+
+  String get _groupName => _group == _all
+      ? tr('全部', 'All')
+      : _group == _fav
+          ? tr('收藏', 'Favorites')
+          : _genres.firstWhere((g) => g.id == _group, orElse: () => Genre(id: _group, title: '')).title;
+
+  void _openGroups() {
+    final i = _groupEntries.indexWhere((g) => g.key == _group);
+    setState(() => _showGroups = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_groupScroll.hasClients) {
+        _groupScroll.jumpTo((i < 0 ? 0 : i * _groupRow - _groupRow * 3)
+            .clamp(0.0, _groupScroll.position.maxScrollExtent));
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _groupTarget.requestFocus();
+      });
+    });
+  }
+
+  void _closeGroups({String? pick}) {
+    final changed = pick != null && pick != _group;
+    setState(() {
+      _showGroups = false;
+      if (changed) {
+        _group = pick;
+        _search.clear();
+        _searching = false;
+      }
+    });
+    _focusChannels(top: changed);
+  }
+
+  /// 焦点放回频道列表：换了分组就从第一个频道开始，否则回到正在播放的频道。
+  void _focusChannels({bool top = false}) {
+    final list = _visible;
+    var i = top ? 0 : list.indexWhere((c) => c.id == _live.current?.id);
+    if (i < 0) i = 0;
+    setState(() => _channelTargetIndex = i);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_channelScroll.hasClients) {
+        _channelScroll.jumpTo((i * _channelRow - _channelRow * 3)
+            .clamp(0.0, _channelScroll.position.maxScrollExtent));
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && list.isNotEmpty) _channelTarget.requestFocus();
+      });
+    });
+  }
+
+  Future<void> _toggleFavoriteWithNote(Channel c) async {
+    final adding = !_favorites.contains(c.id);
+    await _toggleFavorite(c);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(adding
+            ? tr('已收藏：${c.name}', 'Added to favorites: ${c.name}')
+            : tr('已取消收藏：${c.name}', 'Removed from favorites: ${c.name}')),
+      ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      // 在频道列表里按返回键，先回到分组列表。
-      canPop: true,
+      // 返回键：先关分组列表或搜索，再打开登录页（主界面留着，回来不用重新加载）。
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closeSearch();
+        if (!didPop) _onBack();
       },
       child: Focus(
         onKeyEvent: _onKey,
@@ -243,19 +350,27 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? _errorView()
-                : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Expanded(flex: 2, child: _groupColumn()),
-                        const VerticalDivider(width: 1),
-                        Expanded(flex: 3, child: _channelColumn()),
-                      ]),
-                    ),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: _playerColumn()),
-                  ]),
+            : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  child: Container(
+                    color: _panel,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      _menuBar(),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: _error != null
+                            ? _errorView()
+                            : Stack(children: [
+                                Positioned.fill(child: _channelColumn()),
+                                if (_showGroups) Positioned.fill(child: _groupPopup()),
+                              ]),
+                      ),
+                    ]),
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: _playerColumn()),
+              ]),
       ),
     );
   }
@@ -268,166 +383,174 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
         ]),
       );
 
-  // 左栏：分组
-  Widget _groupColumn() {
-    final groups = <MapEntry<String, String>>[
-      MapEntry(_all, tr('全部', 'All')),
-      MapEntry(_fav, tr('收藏', 'Favorites')),
-      for (final g in _genres) MapEntry(g.id, g.title),
-    ];
-    return Container(
-      color: _panel,
-      child: Column(children: [
-        ListTile(
-          dense: true,
-          title: Text(widget.account.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              tooltip: tr('电影', 'Movies'),
-              icon: const Icon(Icons.movie_outlined, size: 20),
-              onPressed: () => _openVod(series: false),
-            ),
-            IconButton(
-              tooltip: tr('剧集', 'TV series'),
-              icon: const Icon(Icons.video_library_outlined, size: 20),
-              onPressed: () => _openVod(series: true),
-            ),
-            IconButton(
-              tooltip: tr('账号信息', 'Account info'),
-              icon: const Icon(Icons.person_outline, size: 20),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => AccountScreen(account: widget.account, info: widget.info, log: widget.client.log),
-              )),
-            ),
-            IconButton(
-              tooltip: tr('切换账号', 'Switch account'),
-              icon: const Icon(Icons.swap_horiz, size: 20),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ]),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: ListView.builder(
-            itemCount: groups.length,
-            itemBuilder: (context, i) {
-              final g = groups[i];
-              final selected = g.key == _group;
-              final tile = ListTile(
-                dense: true,
-                autofocus: selected,
-                selected: selected,
-                selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                title: Text(g.value, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: Text('${_countIn(g.key)}',
-                    style: const TextStyle(fontSize: 12, color: _muted)),
-                // 焦点移到哪个分组，频道栏就换成这个分组；确认键跳到频道栏。
-                onFocusChange: (has) {
-                  if (has && _group != g.key) {
-                    setState(() {
-                      _group = g.key;
-                      if (_searching) {
-                        _searching = false;
-                        _search.clear();
-                      }
-                    });
-                  }
-                },
-                onTap: () {
-                  setState(() => _group = g.key);
-                  FocusScope.of(context).focusInDirection(TraversalDirection.right);
-                },
-              );
-              return tile;
-            },
+  // 左半边最上面的菜单栏，一直显示。
+  Widget _menuBar() {
+    Widget item(IconData icon, String label, VoidCallback onPressed, {bool active = false}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: TvMenuButton(icon: icon, label: label, onPressed: onPressed, active: active),
           ),
-        ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+      child: Row(children: [
+        item(Icons.movie_outlined, tr('电影', 'Movies'), () => _openVod(series: false)),
+        item(Icons.video_library_outlined, tr('剧集', 'Series'), () => _openVod(series: true)),
+        item(Icons.search, tr('搜索', 'Search'), () {
+          if (_showGroups) setState(() => _showGroups = false);
+          setState(() {
+            _searching = !_searching;
+            if (!_searching) _search.clear();
+          });
+          if (!_searching) _focusChannels();
+        }, active: _searching),
+        item(Icons.person_outline, tr('账号', 'Account'), () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => AccountScreen(account: widget.account, info: widget.info, log: widget.client.log),
+            ))),
+        item(Icons.swap_horiz, tr('切换账号', 'Switch'), _goLogin),
       ]),
     );
   }
 
-  // 中栏：频道
-  Widget _channelColumn() {
-    final list = _visible;
-    final groupName = _group == _all
-        ? tr('全部', 'All')
-        : _group == _fav
-            ? tr('收藏', 'Favorites')
-            : _genres.firstWhere((g) => g.id == _group, orElse: () => Genre(id: _group, title: '')).title;
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
-        child: Row(children: [
-          Expanded(
-            child: Text(groupName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+  // 弹出的分组列表，盖在频道列表上面。
+  Widget _groupPopup() {
+    final groups = _groupEntries;
+    final current = groups.indexWhere((g) => g.key == _group);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, e) {
+        if (e is! KeyDownEvent) return KeyEventResult.ignored;
+        // 左右键不换分组，直接回到频道列表。
+        if (e.logicalKey == LogicalKeyboardKey.arrowRight || e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+          _closeGroups();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Material(
+        color: _panel,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+            child: Text(tr('选择分组', 'Choose a group'),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           ),
-          IconButton(
-            tooltip: _searching ? tr('关闭搜索', 'Close search') : tr('搜索频道', 'Search channels'),
-            icon: Icon(_searching ? Icons.close : Icons.search, size: 20),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              if (!_searching) _search.clear();
-            }),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.builder(
+              controller: _groupScroll,
+              itemExtent: _groupRow,
+              itemCount: groups.length,
+              itemBuilder: (context, i) {
+                final g = groups[i];
+                return TvFocusTile(
+                  focusNode: i == (current < 0 ? 0 : current) ? _groupTarget : null,
+                  selected: g.key == _group,
+                  title: g.value,
+                  trailing: Text('${_countIn(g.key)}', style: const TextStyle(fontSize: 12, color: _muted)),
+                  onTap: () => _closeGroups(pick: g.key),
+                );
+              },
+            ),
           ),
         ]),
       ),
-      if (_searching)
+    );
+  }
+
+  // 频道列表：占满左半边。按左键弹出分组列表。
+  Widget _channelColumn() {
+    final list = _visible;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, e) {
+        if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.arrowLeft && !_showGroups) {
+          // 搜索框里的左键留给光标移动。
+          final primary = FocusManager.instance.primaryFocus;
+          if (primary?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+            return KeyEventResult.ignored;
+          }
+          _openGroups();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-          child: TextField(
-            controller: _search,
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: tr('搜索频道名或频道号', 'Search by name or number'),
-              prefixIcon: const Icon(Icons.search, size: 20),
-              isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(children: [
+            Expanded(
+              child: Text('${tr('分组', 'Group')}: $_groupName (${list.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            ),
+            Text(tr('‹ 左键选分组  ☰ 收藏', '‹ Groups   ☰ Favorite'),
+                style: const TextStyle(fontSize: 12, color: _muted)),
+          ]),
+        ),
+        if (_searching)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            child: TextField(
+              controller: _search,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: tr('搜索频道名或频道号', 'Search by name or number'),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
             ),
           ),
-        ),
-      const Divider(height: 1),
-      Expanded(
-        child: list.isEmpty
-            ? Center(child: Text(_group == _fav ? tr('还没有收藏的频道', 'No favorite channels yet') : tr('没有找到频道', 'No channels found')))
-            : ListenableBuilder(
-                listenable: _live,
-                builder: (context, _) => ListView.builder(
-                  itemCount: list.length,
-                  itemBuilder: (context, i) {
-                    final c = list[i];
-                    final playing = _live.current?.id == c.id;
-                    final fav = _favorites.contains(c.id);
-                    return ListTile(
-                      dense: true,
-                      onLongPress: () => _toggleFavorite(c),
-                      selected: playing,
-                      selectedTileColor:
-                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                      onTap: () => _select(c),
-                      leading: Row(mainAxisSize: MainAxisSize.min, children: [
-                        SizedBox(
-                          width: 40,
-                          child: Text(c.number.toString().padLeft(4, '0'),
-                              style: const TextStyle(fontSize: 12, color: _muted)),
-                        ),
-                        const SizedBox(width: 6),
-                        _Logo(url: c.logo, name: c.name),
-                      ]),
-                      title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
-                      // 长按确认键收藏或取消收藏。
-                      trailing: fav ? const Icon(Icons.star, size: 18, color: Color(0xFFF59E0B)) : null,
-                    );
-                  },
+        const Divider(height: 1),
+        Expanded(
+          child: list.isEmpty
+              ? Center(
+                  child: Text(_group == _fav
+                      ? tr('还没有收藏的频道。在频道上按菜单键 ☰ 收藏', 'No favorites yet. Press ☰ on a channel to add it.')
+                      : tr('没有找到频道', 'No channels found'),
+                      textAlign: TextAlign.center))
+              : ListenableBuilder(
+                  listenable: _live,
+                  builder: (context, _) => ListView.builder(
+                    controller: _channelScroll,
+                    itemExtent: _channelRow,
+                    itemCount: list.length,
+                    itemBuilder: (context, i) {
+                      final c = list[i];
+                      final playing = _live.current?.id == c.id;
+                      final fav = _favorites.contains(c.id);
+                      return TvFocusTile(
+                        focusNode: i == _channelTargetIndex ? _channelTarget : null,
+                        autofocus: i == 0 && _live.current == null,
+                        selected: playing,
+                        bold: true,
+                        onTap: () => _select(c),
+                        // 遥控器菜单键（☰）收藏或取消收藏；触摸屏长按也可以。
+                        onMenuKey: () => _toggleFavoriteWithNote(c),
+                        onLongPress: () => _toggleFavoriteWithNote(c),
+                        leading: Row(mainAxisSize: MainAxisSize.min, children: [
+                          SizedBox(
+                            width: 40,
+                            child: Text(c.number.toString().padLeft(4, '0'),
+                                style: const TextStyle(fontSize: 12, color: _muted)),
+                          ),
+                          const SizedBox(width: 6),
+                          _Logo(url: c.logo, name: c.name),
+                        ]),
+                        title: c.name,
+                        trailing: fav ? const Icon(Icons.star, size: 18, color: Color(0xFFF59E0B)) : null,
+                      );
+                    },
+                  ),
                 ),
-              ),
-      ),
-    ]);
+        ),
+      ]),
+    );
   }
 
   // 右栏：播放窗口 + 节目单
@@ -523,6 +646,10 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
   void dispose() {
     _digitTimer?.cancel();
     _search.dispose();
+    _groupScroll.dispose();
+    _channelScroll.dispose();
+    _groupTarget.dispose();
+    _channelTarget.dispose();
     _live.dispose();
     widget.client.close();
     super.dispose();
