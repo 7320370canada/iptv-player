@@ -8,6 +8,7 @@ import '../portal/channel_data.dart';
 import 'account_screen.dart';
 import 'vod_screen.dart';
 import 'login_screen.dart';
+import '../widgets/tv_focus.dart';
 import '../l10n.dart';
 
 const String _all = '__all__';
@@ -218,7 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         // 先显示的是上次存的列表时，顶部一条细进度条表示正在后台更新。
-                        if (_refreshing) const LinearProgressIndicator(minHeight: 2),
+                        Container(color: _panel, child: _menuBar()),
+                        _refreshing ? const LinearProgressIndicator(minHeight: 2) : const Divider(height: 1),
                         Expanded(child: _showGroups ? _groupColumn() : _channelColumn()),
                       ]),
                     ),
@@ -237,6 +239,37 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
       );
 
+  // 左半边最上面的菜单栏，一直显示，和电视版一样。
+  Widget _menuBar() {
+    Widget item(IconData icon, String label, VoidCallback onPressed, {bool active = false}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: TvMenuButton(icon: icon, label: label, onPressed: onPressed, active: active),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: Row(children: [
+        item(Icons.movie_outlined, tr('电影', 'Movies'), () => _openVod(series: false)),
+        item(Icons.video_library_outlined, tr('剧集', 'Series'), () => _openVod(series: true)),
+        item(Icons.search, tr('搜索', 'Search'), () => setState(() {
+              // 在分组列表时点搜索，换到当前分组的频道并打开搜索框。
+              if (_showGroups) {
+                _showGroups = false;
+                _searching = true;
+              } else {
+                _searching = !_searching;
+              }
+              if (!_searching) _search.clear();
+            }), active: _searching),
+        item(Icons.person_outline, tr('账号', 'Account'), () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => AccountScreen(account: widget.account, info: widget.info, log: widget.client.log),
+            ))),
+        item(Icons.swap_horiz, tr('切换账号', 'Switch'), _goLogin),
+      ]),
+    );
+  }
+
   // 左栏：分组
   Widget _groupColumn() {
     final groups = <MapEntry<String, String>>[
@@ -244,39 +277,10 @@ class _HomeScreenState extends State<HomeScreen> {
       MapEntry(_fav, tr('收藏', 'Favorites')),
       for (final g in _genres) MapEntry(g.id, g.title),
     ];
-    return Container(
+    // Material 而不是 Container：选中分组的淡蓝底才画得出来。
+    return Material(
       color: _panel,
       child: Column(children: [
-        ListTile(
-          dense: true,
-          title: Text(widget.account.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              tooltip: tr('电影', 'Movies'),
-              icon: const Icon(Icons.movie_outlined, size: 20),
-              onPressed: () => _openVod(series: false),
-            ),
-            IconButton(
-              tooltip: tr('剧集', 'TV series'),
-              icon: const Icon(Icons.video_library_outlined, size: 20),
-              onPressed: () => _openVod(series: true),
-            ),
-            IconButton(
-              tooltip: tr('账号信息', 'Account info'),
-              icon: const Icon(Icons.person_outline, size: 20),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => AccountScreen(account: widget.account, info: widget.info, log: widget.client.log),
-              )),
-            ),
-            IconButton(
-              tooltip: tr('切换账号', 'Switch account'),
-              icon: const Icon(Icons.swap_horiz, size: 20),
-              onPressed: _goLogin,
-            ),
-          ]),
-        ),
-        const Divider(height: 1),
         Expanded(
           child: ListView.builder(
             itemCount: groups.length,
@@ -329,14 +333,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          ),
-          IconButton(
-            tooltip: _searching ? tr('关闭搜索', 'Close search') : tr('搜索频道', 'Search channels'),
-            icon: Icon(_searching ? Icons.close : Icons.search, size: 20),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              if (!_searching) _search.clear();
-            }),
           ),
         ]),
       ),
