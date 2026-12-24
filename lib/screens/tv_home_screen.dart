@@ -7,6 +7,7 @@ import '../accounts/account_store.dart';
 import '../player/live_player.dart';
 import '../player/player_view.dart';
 import '../portal/stalker_client.dart';
+import '../portal/channel_data.dart';
 import 'account_screen.dart';
 import 'vod_screen.dart';
 import 'login_screen.dart';
@@ -46,6 +47,8 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
   String _group = _all;
   bool _searching = false;
   bool _loading = true;
+  bool _refreshing = false;
+  Map<String, int> _counts = {};
   String? _error;
 
   List<EpgItem> _epg = [];
@@ -70,38 +73,50 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
       _loading = true;
       _error = null;
     });
+    _favorites = await widget.store.favorites(widget.account);
+    // 先显示上次存在本机的频道列表，马上能看；新列表在后台下载好再换上。
+    final cached = await ChannelCache.load(widget.account);
+    if (!mounted) return;
+    if (cached != null) {
+      setState(() {
+        _apply(cached);
+        _loading = false;
+        _refreshing = true;
+      });
+    }
     try {
-      final favorites = await widget.store.favorites(widget.account);
-      List<Genre> genres = [];
-      try {
-        genres = await widget.client.getGenres();
-      } on PortalException {
-        // 没有分类也能看频道。
-      }
-      final channels = await widget.client.getChannels();
-      // 频道带分组但分组没读到（比如服务器刚才限流），再读一次。
-      if (genres.isEmpty && channels.any((c) => c.genreId.isNotEmpty)) {
-        try {
-          genres = await widget.client.getGenres();
-        } on PortalException {
-          // 仍然失败就只显示“全部”。
-        }
-      }
+      final fresh = await fetchChannelData(widget.client);
       if (!mounted) return;
       setState(() {
-        _favorites = favorites;
-        _genres = genres.where((g) => channels.any((c) => c.inGenre(g.id))).toList();
-        _channels = channels;
         _loading = false;
-        if (channels.isEmpty) _error = tr('门户没有返回任何频道。', 'The portal returned no channels.');
+        _refreshing = false;
+        if (fresh.channels.isEmpty) {
+          if (cached == null) _error = tr('门户没有返回任何频道。', 'The portal returned no channels.');
+        } else {
+          _apply(fresh);
+        }
       });
+      if (fresh.channels.isNotEmpty) await ChannelCache.save(widget.account, fresh);
     } on PortalException catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.message;
+        _refreshing = false;
+        if (cached == null) _error = e.message;
       });
+      if (cached != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('频道列表没更新成功，显示的是上次的列表：${e.message}',
+                'Couldn\'t refresh the channel list, showing the saved one: ${e.message}'))));
+      }
     }
+  }
+
+  void _apply(ChannelData d) {
+    _genres = d.genres;
+    _channels = d.channels;
+    _counts = countByGenre(d.channels);
+    if (_group != _all && _group != _fav && !_genres.any((g) => g.id == _group)) _group = _all;
   }
 
   List<Channel> get _visible {
@@ -117,7 +132,7 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
   int _countIn(String group) {
     if (group == _all) return _channels.length;
     if (group == _fav) return _channels.where((c) => _favorites.contains(c.id)).length;
-    return _channels.where((c) => c.inGenre(group)).length;
+    return _counts[group] ?? 0;
   }
 
   Future<void> _select(Channel c) async {
@@ -356,7 +371,8 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
                     color: _panel,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       _menuBar(),
-                      const Divider(height: 1),
+                      // 先显示的是上次存的列表时，顶部一条细进度条表示正在后台更新。
+                      _refreshing ? const LinearProgressIndicator(minHeight: 2) : const Divider(height: 1),
                       Expanded(
                         child: _error != null
                             ? _errorView()
