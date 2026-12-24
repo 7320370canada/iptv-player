@@ -48,7 +48,9 @@ class _TvFocusTileState extends State<TvFocusTile> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final tile = ListTile(
+    // 自己带一层透明 Material：ListTile 的底色画在最近的 Material 上，
+    // 外面有一层带颜色的 Container 时，底色会被盖住（频道列表就是这样）。
+    final tile = Material(type: MaterialType.transparency, child: ListTile(
       dense: true,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
@@ -77,7 +79,7 @@ class _TvFocusTileState extends State<TvFocusTile> {
               style: _focused ? const TextStyle(color: Colors.white) : null,
               child: widget.trailing!,
             ),
-    );
+    ));
     if (widget.onMenuKey == null) return tile;
     return Focus(
       canRequestFocus: false,
