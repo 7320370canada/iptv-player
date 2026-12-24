@@ -262,7 +262,7 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_groupScroll.hasClients) {
-        _groupScroll.jumpTo((i < 0 ? 0 : i * _groupRow - _groupRow * 3)
+        _groupScroll.jumpTo((i < 0 ? 0.0 : i * _groupRow - _groupRow * 3)
             .clamp(0.0, _groupScroll.position.maxScrollExtent));
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
